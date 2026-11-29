@@ -138,6 +138,15 @@ const elapsed = (from: number | undefined) => {
 };
 
 /**
+ * The tab counts as on screen while it is, and while it is the front tab of a fullscreen sidebar collapsed at the
+ * edge (`reason: "fullscreen"`), which the pointer pops out. The player announces no pop-out: `layout.changed`
+ * compares a collapsed fullscreen column as shown. A position read while the sidebar was collapsed would otherwise
+ * never learn that the tab came on screen (the tab then said "Nothing to export").
+ */
+const followed = (state: PanelState | null) =>
+  !!state && (state.effective || (state.active && state.preferred && state.reason === "fullscreen"));
+
+/**
  * Clip Export: one sidebar tab with Clip, Results and Settings pages. Fast
  * (stream copy) and Precise (re-encoded MP4) exports of a range of the local
  * video playing, Last N s, the running tasks and the finished clips. Every
@@ -2063,7 +2072,7 @@ export default async function activate(plugin: Plugin, options: Partial<Options>
   panel.bind(() => {
     // A passive read (the player mirrors the layout to a running plugin; nothing is held): the tab came or went.
     const state = panel.state;
-    const showing = !!state?.effective;
+    const showing = followed(state);
     if (showing !== live) queueMicrotask(() => follow(panel.state));
     return {
       ...(showing ? liveProps() : {}),
@@ -2171,7 +2180,7 @@ export default async function activate(plugin: Plugin, options: Partial<Options>
   }
   /** The tab came on screen or went: what only matters while it shows starts or stops. */
   function follow(state: PanelState | null) {
-    const on = !!state?.effective;
+    const on = followed(state);
     if (on === live) return;
     live = on;
     clearInterval(ticker);
@@ -2227,7 +2236,7 @@ export default async function activate(plugin: Plugin, options: Partial<Options>
       shown(osd.show("The Clip Export tab could not open."));
     }
   }
-  const tabShown = () => !!panel.state?.effective;
+  const tabShown = () => followed(panel.state);
 
   // The fields the tab owns are written by the plugin only on these actions.
   panel.set({ clipStart: form.start, clipEnd: form.end, template: settings.template, collectionTemplate: settings.collectionTemplate });
