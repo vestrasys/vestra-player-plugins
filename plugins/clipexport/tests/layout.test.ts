@@ -66,7 +66,7 @@ function playerLike(host: TestHost, options: { pendingReads?: number } = {}) {
   return { screen, changed };
 }
 async function playLocal(host: TestHost) {
-  host.openElsewhere("D:/videos/clip.mp4");
+  host.openElsewhere("/media/clip.mp4"); // absolute on every system, as the other tests' sources
   host.setSource({ position: 2, duration: 67.1 });
   await host.settle();
   await quiet();
