@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.5
+
+**Who must change: nobody.** The same player (0.11.0 or later). Settings, the Collection, Results and kept Highlights carry over.
+
+- In fullscreen, the tab could show "Nothing to export" and "Open a local video file to cut clips." while a local file was playing, and stayed so until the layout next changed with the tab on screen (for example another file opened after leaving fullscreen). It happened when Clip Export started or woke while the fullscreen sidebar was collapsed at the right edge: the player announces no layout change when the pointer pops the sidebar out, so the tab never learned that it was on screen. For the same reason the tab counted as hidden: Delete did not remove the selected part, the Highlights list keys did nothing and a finished scan was announced on the video, and finished clips raised the Results badge while Results was showing.
+- While Clip Export is the front tab of the fullscreen sidebar, it follows the player's state even while the sidebar is collapsed at the edge, so the plugin stays running then. A tab behind another one, or in a hidden sidebar, follows nothing, as before.
+
 ## 0.8.4
 
 - A part's thumbnail is captured on the player's state as it is then: pausing or seeking while Add All's thumbnails are made no longer leaves the parts after it without a picture. A part whose file is no longer playing gets none (as before), without an error in the log.
