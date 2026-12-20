@@ -1,0 +1,535 @@
+// The Loops sidebar tab: Play Segments and Repeat All, a mini timeline of the whole file with every segment (both
+// ends draggable), the segment list and Mark Start / Mark End. Every row is in a layout and every text is one line.
+import { LineEdit, ListView } from "std-widgets.slint";
+import { Theme } from "@vestra/theme.slint";
+import { Icons } from "@vestra/icons.slint";
+import { Button, ToolTipArea } from "@vestra/widgets.slint";
+import { VestraFocus } from "@vestra/focus.slint";
+
+// One row of the list.
+export struct SegmentRow {
+    id: int,
+    number: int,
+    // The two ends as shown ("1:05.3").
+    a: string,
+    b: string,
+    repeat: int,
+    enabled: bool,
+    playing: bool,
+}
+
+// One segment on the mini timeline: its ends as fractions of the file (0–1).
+export struct Bar {
+    id: int,
+    a: float,
+    b: float,
+    enabled: bool,
+    playing: bool,
+}
+
+export global LoopBridge {
+    in property <bool> on;
+    in property <bool> repeat-all;
+    in property <[SegmentRow]> rows;
+    in property <[Bar]> bars;
+    // The playhead (0–1), -1 while unknown.
+    in property <float> head: -1;
+    // The file's length in seconds, 0 while unknown.
+    in property <float> duration;
+    // Mark Start was pressed: the button reads Mark End.
+    in property <bool> marking;
+    in property <bool> can-mark;
+    // Play Segments is on and no segment is enabled.
+    in property <bool> no-enabled;
+    in property <string> mark-key;
+    callback set-on(bool);
+    callback set-repeat-all(bool);
+    callback mark();
+    callback seek-to(int);
+    callback set-enabled(int, bool);
+    callback remove(int);
+    // A row dropped at this place in the list (0-based).
+    callback move(int, int);
+    // A typed end ("a" or "b") and a typed repeat count, as the user wrote them.
+    callback edit-time(int, string, string);
+    callback edit-repeat(int, string);
+    // An end ("a" or "b") dragged on the mini timeline to this fraction of the file.
+    callback edge-moved(int, string, float);
+    callback context-menu(float, float);
+    callback focus-changed(bool);
+    callback dragging(bool);
+}
+
+// The tab's own glyphs, in the V-Line style of @vestra/icons.slint (1.5px round-capped lines) in 14×12 boxes.
+global Glyphs {
+    // Six dots: the row can be dragged.
+    out property <string> grip: "M 5 2.5 L 5.01 2.5 M 9 2.5 L 9.01 2.5 M 5 6 L 5.01 6 M 9 6 L 9.01 6 M 5 9.5 L 5.01 9.5 M 9 9.5 L 9.01 9.5";
+    // An eye, and the same eye struck through (a deactivated segment).
+    out property <string> eye: "M 1.5 6 Q 7 0.5 12.5 6 Q 7 11.5 1.5 6 Z M 8.5 6 A 1.5 1.5 0 1 1 5.5 6 A 1.5 1.5 0 1 1 8.5 6 Z";
+    out property <string> eye-off: "M 1.5 6 Q 7 0.5 12.5 6 Q 7 11.5 1.5 6 Z M 8.5 6 A 1.5 1.5 0 1 1 5.5 6 A 1.5 1.5 0 1 1 8.5 6 Z M 2.5 1 L 11.5 11";
+    // Play Segments: two segments on a line and the jump from the first to the second.
+    out property <string> chain: "M 1.5 10 H 5 M 9 10 H 12.5 M 3.2 7.5 Q 7 0.5 10.8 7.5 M 8.6 6.6 L 10.8 7.5 L 11.5 5.2";
+    // Repeat All: two arrows around a loop.
+    out property <string> repeat: "M 1.5 6.5 V 5.5 Q 1.5 3 4 3 H 11.5 M 10 1.3 L 11.7 3 L 10 4.7 M 12.5 5.5 V 6.5 Q 12.5 9 10 9 H 2.5 M 4 7.3 L 2.3 9 L 4 10.7";
+}
+
+component Glyph inherits Path {
+    in property <string> glyph;
+    in property <brush> color: Theme.text-dim;
+    width: 14px;
+    height: 12px;
+    viewbox-width: 14;
+    viewbox-height: 12;
+    commands: self.glyph;
+    stroke: self.color;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+// A toggle with a glyph and a label: on, the glyph is in the accent on the selected background.
+component Toggle inherits Rectangle {
+    in property <string> glyph;
+    in property <string> text;
+    in property <string> tip;
+    in property <bool> checked;
+    callback toggled(bool);
+    horizontal-stretch: 1;
+    height: 24px;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: root.checked ? Theme.accent : Theme.line;
+    background: root.checked ? Theme.selected-bg : touch.has-hover ? Theme.hover-bg : Theme.bg-list;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggled(!root.checked); }
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 6px;
+            alignment: center;
+            VerticalLayout {
+                alignment: center;
+                Glyph { glyph: root.glyph; color: root.checked ? Theme.accent : Theme.text-dim; }
+            }
+            Text {
+                text: root.text;
+                color: root.checked ? Theme.text : Theme.text-list;
+                font-size: Theme.font-body;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        touch := TouchArea {
+            clicked => { root.toggled(!root.checked); }
+        }
+    }
+}
+
+// The whole file with every segment as a bar; each bar's ends drag (A on the left, B on the right). The playing
+// segment is in the playing colour, a deactivated one dim; the playhead is a line across.
+component MiniTimeline inherits Rectangle {
+    // The end being dragged: its segment (-1: none), which end, and where it is (0–1).
+    private property <int> drag-id: -1;
+    private property <bool> drag-b;
+    private property <float> drag-at;
+    // After a release the dragged end stays where it was let go until the plugin's value arrives.
+    private property <bool> settling;
+    // The shortest segment as a fraction of the file (0.5 s).
+    private property <float> min-frac: LoopBridge.duration > 0 ? 0.5 / LoopBridge.duration : 0;
+    Timer {
+        interval: 600ms;
+        running: root.settling;
+        triggered => {
+            root.settling = false;
+            root.drag-id = -1;
+        }
+    }
+    height: 34px;
+    background: Theme.bg-list;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: Theme.radius-control;
+    // The track.
+    Rectangle {
+        x: 6px;
+        y: 16px;
+        width: root.width - 12px;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.line;
+    }
+    for bar in LoopBridge.bars: Rectangle {
+        property <float> a: root.drag-id == bar.id && !root.drag-b ? root.drag-at : bar.a;
+        property <float> b: root.drag-id == bar.id && root.drag-b ? root.drag-at : bar.b;
+        x: 6px + self.a * (root.width - 12px);
+        y: 11px;
+        width: max(2px, (self.b - self.a) * (root.width - 12px));
+        height: 12px;
+        border-radius: 2px;
+        background: bar.playing ? Theme.playing : bar.enabled ? Theme.text-list : Theme.icon-disabled;
+        opacity: bar.enabled ? 0.85 : 0.6;
+    }
+    if LoopBridge.head >= 0: Rectangle {
+        x: 6px + LoopBridge.head * (root.width - 12px);
+        y: 3px;
+        width: 1px;
+        height: root.height - 6px;
+        background: Theme.text;
+    }
+    // The handles, above the bars: an 8 px grip on each end, a short line that lights on hover and while dragged.
+    for bar in LoopBridge.bars: holder := Rectangle {
+        property <float> a: root.drag-id == bar.id && !root.drag-b ? root.drag-at : bar.a;
+        property <float> b: root.drag-id == bar.id && root.drag-b ? root.drag-at : bar.b;
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        Rectangle {
+            x: 6px + holder.a * (root.width - 12px) - 1px;
+            y: 8px;
+            width: 2px;
+            height: 18px;
+            border-radius: 1px;
+            background: start-touch.has-hover || (root.drag-id == bar.id && !root.drag-b) ? Theme.text : Theme.text-dim;
+            visible: bar.enabled || start-touch.has-hover;
+        }
+        Rectangle {
+            x: 6px + holder.b * (root.width - 12px) - 1px;
+            y: 8px;
+            width: 2px;
+            height: 18px;
+            border-radius: 1px;
+            background: end-touch.has-hover || (root.drag-id == bar.id && root.drag-b) ? Theme.text : Theme.text-dim;
+            visible: bar.enabled || end-touch.has-hover;
+        }
+        start-touch := TouchArea {
+            x: 6px + bar.a * (root.width - 12px) - 4px;
+            y: 4px;
+            width: 8px;
+            height: 26px;
+            mouse-cursor: MouseCursor.ew-resize;
+            moved => {
+                if self.pressed {
+                    root.settling = false;
+                    root.drag-id = bar.id;
+                    root.drag-b = false;
+                    root.drag-at = max(0, min(bar.b - root.min-frac, (self.x + self.mouse-x - 6px) / (root.width - 12px)));
+                    LoopBridge.dragging(true);
+                }
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag-id == bar.id && !root.settling {
+                    LoopBridge.dragging(false);
+                    if event.kind == PointerEventKind.up { LoopBridge.edge-moved(bar.id, "a", root.drag-at); }
+                    root.settling = true;
+                }
+            }
+        }
+        end-touch := TouchArea {
+            x: 6px + bar.b * (root.width - 12px) - 4px;
+            y: 4px;
+            width: 8px;
+            height: 26px;
+            mouse-cursor: MouseCursor.ew-resize;
+            moved => {
+                if self.pressed {
+                    root.settling = false;
+                    root.drag-id = bar.id;
+                    root.drag-b = true;
+                    root.drag-at = max(bar.a + root.min-frac, min(1, (self.x + self.mouse-x - 6px) / (root.width - 12px)));
+                    LoopBridge.dragging(true);
+                }
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag-id == bar.id && !root.settling {
+                    LoopBridge.dragging(false);
+                    if event.kind == PointerEventKind.up { LoopBridge.edge-moved(bar.id, "b", root.drag-at); }
+                    root.settling = true;
+                }
+            }
+        }
+    }
+}
+
+// A value that turns into a field on a click: Enter keeps what was typed, leaving the field drops it.
+component EditCell inherits Rectangle {
+    in property <string> text;
+    in property <string> tip;
+    in property <bool> dim;
+    in property <length> field-width: 64px;
+    callback committed(string);
+    private property <bool> editing;
+    min-width: root.editing ? root.field-width : measure.preferred-width + 6px;
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    // Never shown: it measures the value for the cell's width.
+    measure := Text {
+        visible: false;
+        text: root.text;
+        font-family: Theme.font-mono;
+        font-size: Theme.font-body;
+    }
+    if !root.editing: ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        Rectangle {
+            border-radius: 3px;
+            background: touch.has-hover ? Theme.hover-bg : transparent;
+            Text {
+                x: 3px;
+                text: root.text;
+                color: root.dim ? Theme.text-dim : Theme.text-list;
+                font-family: Theme.font-mono;
+                font-size: Theme.font-body;
+                vertical-alignment: center;
+            }
+            touch := TouchArea {
+                mouse-cursor: MouseCursor.text;
+                clicked => { root.editing = true; }
+            }
+        }
+    }
+    if root.editing: LineEdit {
+        width: root.field-width;
+        height: Theme.input-height;
+        y: (parent.height - self.height) / 2;
+        font-size: Theme.font-body;
+        text: root.text;
+        init => {
+            self.focus();
+            self.select-all();
+        }
+        accepted(typed) => {
+            // The field goes with `editing`: say that the focus went with it.
+            LoopBridge.focus-changed(false);
+            root.editing = false;
+            root.committed(typed);
+        }
+        changed has-focus => {
+            LoopBridge.focus-changed(self.has-focus);
+            if !self.has-focus { root.editing = false; }
+        }
+    }
+}
+
+// One segment: grip, number, A – B, ×N, eye, ✕. The whole row drags to reorder; a double click plays it.
+component SegmentItem inherits Rectangle {
+    in property <SegmentRow> entry;
+    // Being dragged; an insertion line above or below (where the dragged row will drop).
+    in property <bool> dragging;
+    in property <bool> line-above;
+    in property <bool> line-below;
+    callback pressed();
+    callback drag-moved(length);
+    callback drag-ended();
+    height: 26px;
+    background: root.dragging || root.entry.playing ? Theme.selected-bg : area.has-hover ? Theme.hover-bg : transparent;
+    opacity: root.dragging ? 0.6 : 1;
+    area := TouchArea {
+        mouse-cursor: self.pressed && root.dragging ? grabbing : default;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { root.pressed(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left { root.drag-ended(); }
+            if event.kind == PointerEventKind.cancel { root.drag-ended(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                LoopBridge.context-menu((self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
+            }
+        }
+        moved => {
+            if self.pressed && abs(self.mouse-y - self.pressed-y) > 4px { root.drag-moved(self.mouse-y - self.pressed-y); }
+        }
+        double-clicked => {
+            LoopBridge.seek-to(root.entry.id);
+            VestraFocus.release();
+        }
+    }
+    // The playing row: a 2 px bar at its left.
+    Rectangle { x: 0px; width: 2px; background: Theme.playing; visible: root.entry.playing; }
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 2px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            Glyph { glyph: Glyphs.grip; color: area.has-hover || root.dragging ? Theme.text : Theme.icon-disabled; }
+        }
+        Text {
+            min-width: 16px;
+            text: root.entry.number;
+            color: root.entry.playing ? Theme.playing : Theme.text-dim;
+            font-size: Theme.font-xs;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        EditCell {
+            text: root.entry.a;
+            dim: !root.entry.enabled;
+            tip: @tr("Start: click to type a time");
+            committed(typed) => { LoopBridge.edit-time(root.entry.id, "a", typed); }
+        }
+        Text {
+            text: "–";
+            color: Theme.text-dim;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+        }
+        EditCell {
+            text: root.entry.b;
+            dim: !root.entry.enabled;
+            tip: @tr("End: click to type a time");
+            committed(typed) => { LoopBridge.edit-time(root.entry.id, "b", typed); }
+        }
+        EditCell {
+            // TRANSLATORS: how many times a segment plays ("×2").
+            text: @tr("×{}", root.entry.repeat);
+            dim: !root.entry.enabled || root.entry.repeat == 1;
+            field-width: 40px;
+            tip: @tr("Plays this many times: click to change");
+            committed(typed) => { LoopBridge.edit-repeat(root.entry.id, typed); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            ToolTipArea {
+                width: 22px;
+                height: 22px;
+                text: root.entry.enabled ? @tr("Deactivate: skip this segment") : @tr("Activate: play this segment");
+                Button {
+                    width: 22px;
+                    height: 22px;
+                    icon: root.entry.enabled ? Glyphs.eye : Glyphs.eye-off;
+                    stroked: true;
+                    accessible-label: root.entry.enabled ? @tr("Deactivate") : @tr("Activate");
+                    clicked => { LoopBridge.set-enabled(root.entry.id, !root.entry.enabled); }
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            ToolTipArea {
+                width: 22px;
+                height: 22px;
+                text: @tr("Delete");
+                Button {
+                    width: 22px;
+                    height: 22px;
+                    icon: Icons.commands("close");
+                    icon-width: Icons.box-width("close");
+                    icon-height: Icons.box-height("close");
+                    stroked: true;
+                    accessible-label: @tr("Delete");
+                    clicked => { LoopBridge.remove(root.entry.id); }
+                }
+            }
+        }
+    }
+    // Always there, shown while it applies (no element is created or removed during a drag).
+    Rectangle { y: 0px; height: 2px; background: Theme.accent; visible: root.line-above; }
+    Rectangle { y: root.height - 2px; height: 2px; background: Theme.accent; visible: root.line-below; }
+}
+
+export component LoopsTab inherits Rectangle {
+    background: Theme.bg-panel;
+    // The drag of a row: from which index to which (-1: none).
+    private property <int> drag-from: -1;
+    private property <int> drag-to: -1;
+    function drag-move(index: int, moved: length) {
+        root.drag-from = index;
+        root.drag-to = max(0, min(LoopBridge.rows.length - 1, index + round(moved / 26px)));
+    }
+    function drag-end() {
+        if root.drag-from >= 0 && root.drag-to >= 0 && root.drag-to != root.drag-from {
+            LoopBridge.move(LoopBridge.rows[root.drag-from].id, root.drag-to);
+        }
+        root.drag-from = -1;
+        root.drag-to = -1;
+    }
+    // A right click on the tab outside the rows opens the same menu.
+    TouchArea {
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                LoopBridge.context-menu((self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
+            }
+        }
+    }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            Toggle {
+                glyph: Glyphs.chain;
+                text: @tr("Play segments");
+                tip: @tr("Play the active segments one after another");
+                checked: LoopBridge.on;
+                toggled(value) => { LoopBridge.set-on(value); }
+            }
+            Toggle {
+                glyph: Glyphs.repeat;
+                text: @tr("Repeat all");
+                tip: @tr("After the last segment, start again from the first");
+                checked: LoopBridge.repeat-all;
+                toggled(value) => { LoopBridge.set-repeat-all(value); }
+            }
+        }
+        MiniTimeline { }
+        if LoopBridge.no-enabled: Text {
+            text: @tr("No enabled segments");
+            color: Theme.text-dim;
+            font-size: Theme.font-body;
+            overflow: elide;
+        }
+        // The list in an inset well; Esc cancels a drag or gives the keys back to the video.
+        list-focus := FocusScope {
+            vertical-stretch: 1;
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    if root.drag-from >= 0 {
+                        root.drag-from = -1;
+                        root.drag-to = -1;
+                    } else {
+                        VestraFocus.release();
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                background: Theme.bg-list;
+                border-width: 1px;
+                border-color: Theme.line;
+                border-radius: Theme.radius-control;
+                clip: true;
+                ListView {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    for row[i] in LoopBridge.rows: SegmentItem {
+                        entry: row;
+                        dragging: root.drag-from == i && root.drag-to >= 0;
+                        line-above: root.drag-from >= 0 && root.drag-to == i && root.drag-to < root.drag-from;
+                        line-below: root.drag-from >= 0 && root.drag-to == i && root.drag-to > root.drag-from;
+                        pressed => { list-focus.focus(); }
+                        drag-moved(moved) => { root.drag-move(i, moved); }
+                        drag-ended => { root.drag-end(); }
+                    }
+                }
+            }
+        }
+        Button {
+            text: LoopBridge.marking ? @tr("Mark end") : @tr("Mark start");
+            key: LoopBridge.mark-key;
+            enabled: LoopBridge.can-mark;
+            clicked => { LoopBridge.mark(); }
+        }
+    }
+}
