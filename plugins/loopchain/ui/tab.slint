@@ -109,6 +109,8 @@ export global LoopBridge {
     callback finish();
     // The ×N badge of a row: that row into the editor, its repeat count to type.
     callback edit-repeat-of(int);
+    // How many segments a video can have.
+    in property <int> max-segments;
     callback seek-to(int);
     callback set-enabled(int, bool);
     callback remove(int);
@@ -418,9 +420,11 @@ component EditValue {
     in property <bool> invalid;
     in property <string> tip;
     in property <string> tip-detail;
-    in property <length> box: 76px;
+    in property <length> box: 64px;
     in property <int> done;
     callback apply(string);
+    // Esc closed the field; the parent says where the keys go.
+    callback escaped();
     private property <bool> typing;
     changed done => { root.stop(); }
     public function start() {
@@ -452,7 +456,6 @@ component EditValue {
                 height: area.height;
                 text: root.text;
                 color: root.enabled ? Theme.text : Theme.text-dim;
-                font-family: Theme.font-mono;
                 font-size: Theme.font-body;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -482,7 +485,7 @@ component EditValue {
         capture-key-pressed(event) => {
             if event.text == Key.Escape {
                 root.stop();
-                VestraFocus.release();
+                root.escaped();
                 return accept;
             }
             return reject;
@@ -522,8 +525,9 @@ component Badge inherits Rectangle {
     }
 }
 
-// A point's row: its badge, "Set A here" (always: it also moves a point that is set), then the time (click to type
-// one), the ‹ › nudges and, for a draft, × to clear it; "not set" while it is not.
+// A point's row, as in the Playback panel: its badge, then while the point is not set the "Set A here" button, and
+// once it is the time (click to type one), the ‹ › nudges and × to clear it. A segment being edited keeps both
+// points: there "Here" (set at the current position) stands where × would.
 component PointRow {
     in property <string> letter;
     // "a" or "b".
@@ -536,6 +540,7 @@ component PointRow {
     in property <string> clear-key;
     in property <string> back-tip;
     in property <string> forward-tip;
+    callback escaped();
     private property <bool> usable: LoopBridge.usable;
     private property <bool> has: root.value != "";
     private property <string> why: @tr("Open a video to mark segments");
@@ -545,18 +550,13 @@ component PointRow {
             alignment: center;
             Badge { letter: root.letter; set: root.has; }
         }
-        SetBtn {
+        if !root.has: SetBtn {
             text: root.set-text;
             enabled: root.usable;
             tip: root.usable ? root.set-tip : root.why;
             tip-keys: [{ key: root.set-key, text: "" }];
             tip-detail: root.usable ? @tr("at the current position") : "";
             clicked => { LoopBridge.set-point(root.point); }
-        }
-        if !root.has: Line {
-            // TRANSLATORS: shown next to "Set A here" while the point has no time yet.
-            text: @tr("not set");
-            color: Theme.text-dim;
         }
         if root.has: EditValue {
             text: root.value;
@@ -567,6 +567,7 @@ component PointRow {
                 : root.letter == "A" ? @tr("Start point") : @tr("End point");
             tip-detail: @tr("click: type a time");
             apply(text) => { LoopBridge.type-point(root.point, text); }
+            escaped => { root.escaped(); }
         }
         if root.has: NudgeBtn {
             glyph: Glyphs.less;
@@ -587,20 +588,39 @@ component PointRow {
             tip-keys: [{ key: root.clear-key, text: "" }];
             clicked => { LoopBridge.clear-point(root.point); }
         }
-        if root.has: Rectangle { horizontal-stretch: 1; }
+        if root.has && LoopBridge.editing: Btn {
+            // TRANSLATORS: a short button: move this point of the segment being edited to the current position.
+            text: @tr("Here");
+            enabled: root.usable;
+            tip: root.set-tip;
+            tip-keys: [{ key: root.set-key, text: "" }];
+            tip-detail: @tr("at the current position");
+            clicked => { LoopBridge.set-point(root.point); }
+        }
+        Rectangle { horizontal-stretch: 1; }
     }
 }
 
-// "Play this segment [−] 3 [+] times": how often the segment (being drafted or edited) plays, 1–99.
+// "Repeat [−] 3× [+]": how often the segment (being drafted or edited) plays before the next one, 1–99.
 component RepeatRow {
+    callback escaped();
     private property <int> request: LoopBridge.focus-repeat;
-    changed request => { count.start(); }
+    // The field opens a moment after the request, once the tab has taken the focus for the edit.
+    private property <bool> opening;
+    changed request => { root.opening = true; }
+    Timer {
+        interval: 50ms;
+        running: root.opening;
+        triggered => {
+            root.opening = false;
+            count.start();
+        }
+    }
     HorizontalLayout {
         spacing: 4px;
         Text {
-            // TRANSLATORS: before the repeat count: "Play this segment [−] 3 [+] times". Leave empty if your
-            // language puts the whole phrase after the number.
-            text: @tr("Play this segment");
+            // TRANSLATORS: the label before the repeat count stepper ("Repeat [−] 3× [+]").
+            text: @tr("Repeat");
             color: LoopBridge.usable ? Theme.text : Theme.text-dim;
             font-size: Theme.font-body;
             vertical-alignment: center;
@@ -614,14 +634,16 @@ component RepeatRow {
             step => { LoopBridge.step-repeat(-1); }
         }
         count := EditValue {
-            text: LoopBridge.repeat;
-            box: 48px;
-            invalid: LoopBridge.invalid == "repeat";
+            // TRANSLATORS: the repeat count in the stepper ("3×": plays 3 times).
+            text: @tr("{}×", LoopBridge.repeat);
+            box: 40px;
             enabled: LoopBridge.usable;
+            invalid: LoopBridge.invalid == "repeat";
             done: LoopBridge.done;
             tip: @tr("How many times this segment plays before the next one (1 to 99)");
             tip-detail: @tr("click: type a number");
             apply(text) => { LoopBridge.type-repeat(text); }
+            escaped => { root.escaped(); }
         }
         NudgeBtn {
             glyph: Glyphs.plus;
@@ -629,11 +651,7 @@ component RepeatRow {
             tip: @tr("More times");
             step => { LoopBridge.step-repeat(1); }
         }
-        Line {
-            // TRANSLATORS: after the repeat count: "Play this segment [−] 3 [+] times".
-            text: LoopBridge.repeat == 1 ? @tr("time") : @tr("times");
-            color: LoopBridge.usable ? Theme.text : Theme.text-dim;
-        }
+        Rectangle { horizontal-stretch: 1; }
     }
 }
 
@@ -934,6 +952,17 @@ component SegmentItem inherits Rectangle {
     callback drag-cancelled();
     // A press moved past the threshold: from then on it is a drag until the button is released, even back within it.
     private property <bool> moving;
+    // A click edits the row only once no second click followed within the double-click time: a double click plays
+    // the row and nothing else (no editor, no zoom), with no flash of the editor in between.
+    private property <bool> click-waiting;
+    Timer {
+        interval: 500ms;
+        running: root.click-waiting;
+        triggered => {
+            root.click-waiting = false;
+            LoopBridge.select(root.entry.id);
+        }
+    }
     function menu(x: length, y: length) {
         LoopBridge.row-menu(root.entry.id, x / 1px, y / 1px);
     }
@@ -947,7 +976,7 @@ component SegmentItem inherits Rectangle {
             pointer-event(event) => {
                 if event.kind == PointerEventKind.down { root.pressed(); }
                 if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                    if root.moving { root.drag-ended(); } else { LoopBridge.select(root.entry.id); }
+                    if root.moving { root.drag-ended(); } else { root.click-waiting = true; }
                     root.moving = false;
                 }
                 // A cancelled pointer moves nothing.
@@ -966,6 +995,7 @@ component SegmentItem inherits Rectangle {
                 }
             }
             double-clicked => {
+                root.click-waiting = false;
                 LoopBridge.seek-to(root.entry.id);
                 VestraFocus.release();
             }
@@ -1008,9 +1038,9 @@ component SegmentItem inherits Rectangle {
             font-family: Theme.font-mono;
             font-size: Theme.font-body;
             vertical-alignment: center;
-            overflow: elide;
+            // The times are never cut: the length beside them gives way first.
             horizontal-stretch: 0;
-            min-width: 40px;
+            min-width: self.preferred-width;
         }
         Text {
             // TRANSLATORS: a segment's length in seconds ("5.0 s").
@@ -1090,6 +1120,15 @@ export component LoopsTab inherits Rectangle {
     // Play Segments changes itself on a click; it follows the plugin's value again.
     private property <bool> on: LoopBridge.on;
     changed on => { play-switch.checked = self.on; }
+    // Editing starts from a row, a bar of the small timeline, the ×N badge or a menu, and a typed point closes its
+    // field: each time the tab takes the keys, so Esc ends the editing whatever was clicked.
+    private property <bool> editing: LoopBridge.editing;
+    changed editing => { if self.editing { tab-focus.focus(); } }
+    private property <int> applied: LoopBridge.done;
+    changed applied => { if LoopBridge.editing { tab-focus.focus(); } }
+    function field-escaped() {
+        if LoopBridge.editing { tab-focus.focus(); } else { VestraFocus.release(); }
+    }
     function drag-move(index: int, moved: length) {
         if root.drag-dropped { return; }
         if root.drag-from < 0 { LoopBridge.dragging(true); }
@@ -1163,6 +1202,7 @@ export component LoopsTab inherits Rectangle {
                 clear-key: LoopBridge.keys.cleara;
                 back-tip: @tr("Start 0.1 s earlier");
                 forward-tip: @tr("Start 0.1 s later");
+                escaped => { root.field-escaped(); }
             }
             PointRow {
                 letter: "B";
@@ -1176,8 +1216,11 @@ export component LoopsTab inherits Rectangle {
                 clear-key: LoopBridge.keys.clearb;
                 back-tip: @tr("End 0.1 s earlier");
                 forward-tip: @tr("End 0.1 s later");
+                escaped => { root.field-escaped(); }
             }
-            RepeatRow { }
+            RepeatRow {
+                escaped => { root.field-escaped(); }
+            }
             // What to do next, or why a point was refused: always one line, so nothing below moves.
             Line {
                 color: LoopBridge.note != "" || LoopBridge.full ? Theme.accent : Theme.text-dim;
@@ -1188,7 +1231,7 @@ export component LoopsTab inherits Rectangle {
                     : LoopBridge.note == "outside" ? @tr("Type a time inside the video, like 1:15.5")
                     : LoopBridge.note == "repeat" ? @tr("Type how many times the segment plays, 1 to 99")
                     : LoopBridge.editing ? @tr("Changes apply at once. Done or Esc ends editing.")
-                    : LoopBridge.full ? @tr("A video can have up to {} segments", 100)
+                    : LoopBridge.full ? @tr("A video can have up to {} segments", LoopBridge.max-segments)
                     : LoopBridge.point-a == "" && LoopBridge.point-b == "" ? @tr("Play to where a segment should start and press Set A here.")
                     : LoopBridge.point-b == "" ? @tr("Now play to where it should end and press Set B here.")
                     : @tr("Press Add segment to put it in the list.");

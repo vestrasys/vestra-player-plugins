@@ -318,7 +318,9 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
     await host.command("set-a").run();
     assert.equal(editor(host).a, "0:10.0");
     assert.deepEqual(
-      host.timeline.layers.get("zysilm.loopchain")?.map((m) => [m.time, m.kind]),
+      host.timeline.layers
+        .get("zysilm.loopchain")
+        ?.map((m) => [m.time, m.kind]),
       [[10, "marker"]],
     );
     assert.ok((panel.props["a-at"] as number) > 0);
@@ -329,7 +331,10 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
     assert.equal(editor(host).b, "");
     host.setSource({ position: 20 });
     await host.command("set-b").run();
-    assert.deepEqual([editor(host).b, editor(host).note, editor(host).canAdd], ["0:20.0", "", true]);
+    assert.deepEqual(
+      [editor(host).b, editor(host).note, editor(host).canAdd],
+      ["0:20.0", "", true],
+    );
     assert.equal(panel.props["draft-span"], true);
     // Nudges: 0.1 s, held inside the file and 0.5 s apart.
     panel.emit("nudge", "a", -1);
@@ -339,10 +344,16 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
     // A typed time: outside the video refused (the field stays open with its ring), inside placed.
     panel.emit("type-point", "b", "9:00");
     await host.settle();
-    assert.deepEqual([editor(host).note, panel.props.invalid], ["outside", "b"]);
+    assert.deepEqual(
+      [editor(host).note, panel.props.invalid],
+      ["outside", "b"],
+    );
     panel.emit("type-point", "b", "0:20");
     await host.settle();
-    assert.deepEqual([editor(host).b, editor(host).note, panel.props.invalid], ["0:20.0", "", ""]);
+    assert.deepEqual(
+      [editor(host).b, editor(host).note, panel.props.invalid],
+      ["0:20.0", "", ""],
+    );
     // The draft's count, then Add segment: the list has it, the editor is empty again.
     panel.emit("step-repeat", 1);
     panel.emit("step-repeat", 1);
@@ -366,7 +377,10 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
     // A at or after B in a draft clears B.
     host.setSource({ position: 61 });
     await host.command("set-a").run();
-    assert.deepEqual([editor(host).a, editor(host).b, editor(host).note], ["1:01.0", "", "b-cleared"]);
+    assert.deepEqual(
+      [editor(host).a, editor(host).b, editor(host).note],
+      ["1:01.0", "", "b-cleared"],
+    );
     host.setSource({ position: 75 });
     await host.command("set-b").run();
     await host.command("add").run();
@@ -409,7 +423,10 @@ test("the point editor: × clears a point; the palette's Clear and Add say why t
     host.setSource({ position: 20 });
     await host.command("set-b").run();
     await host.command("clear-a").run();
-    assert.deepEqual([editor(host).a, editor(host).b, editor(host).canAdd], ["", "0:20.0", false]);
+    assert.deepEqual(
+      [editor(host).a, editor(host).b, editor(host).canAdd],
+      ["", "0:20.0", false],
+    );
     host.mounted().emit("clear-point", "b");
     await host.settle();
     assert.deepEqual([editor(host).a, editor(host).b], ["", ""]);
@@ -456,9 +473,18 @@ test("a click on a row edits that segment with the same editor; Done or Esc goes
     assert.equal(panel.props["edit-number"], 2);
     assert.equal(rows(host)[1]!.selected, true);
     // The seek bar shows the edited segment in the accent.
-    assert.deepEqual(ranges(host).map((r) => r.style), ["region", "selection"]);
-    assert.equal(host.command("add").state.reason, "Click Done to finish editing first");
-    assert.equal(host.command("clear-a").state.reason, "A segment being edited keeps both points");
+    assert.deepEqual(
+      ranges(host).map((r) => r.style),
+      ["region", "selection"],
+    );
+    assert.equal(
+      host.command("add").state.reason,
+      "Click Done to finish editing first",
+    );
+    assert.equal(
+      host.command("clear-a").state.reason,
+      "A segment being edited keeps both points",
+    );
     // Set A here, a nudge, a typed end and the count change the segment at once.
     host.setSource({ position: 32 });
     await host.command("set-a").run();
@@ -471,7 +497,10 @@ test("a click on a row edits that segment with the same editor; Done or Esc goes
     // A start too near the end is refused (the segment keeps its end), said next to the fields.
     host.setSource({ position: 39.9 });
     await host.command("set-a").run();
-    assert.deepEqual([rows(host)[1]!.a, editor(host).note], ["0:32.0", "a-late"]);
+    assert.deepEqual(
+      [rows(host)[1]!.a, editor(host).note],
+      ["0:32.0", "a-late"],
+    );
     // Dragging its end on the zoomed mini timeline: the place is in the part shown.
     assert.equal(panel.props.zoomed, true);
     panel.emit("edge-moved", "b", 1);
@@ -480,7 +509,10 @@ test("a click on a row edits that segment with the same editor; Done or Esc goes
     // Done: the draft is back.
     panel.emit("finish");
     await host.settle();
-    assert.deepEqual([editor(host).editing, editor(host).a, panel.props.zoomed], [false, "1:40.0", false]);
+    assert.deepEqual(
+      [editor(host).editing, editor(host).a, panel.props.zoomed],
+      [false, "1:40.0", false],
+    );
     // A click on a bar of the mini timeline edits that segment too; Esc (the tab's finish) ends it.
     panel.emit("select", rows(host)[0]!.id);
     await host.settle();
@@ -563,7 +595,12 @@ test("the mini timeline: every segment, the playing one and its pass, chapters",
       ],
     );
     assert.deepEqual(
-      [panel.props["status-segment"], panel.props["status-pass"], panel.props["status-count"], panel.props["status-loop"]],
+      [
+        panel.props["status-segment"],
+        panel.props["status-pass"],
+        panel.props["status-count"],
+        panel.props["status-loop"],
+      ],
       [1, 1, 3, false],
     );
     await time.play(4000);
@@ -619,14 +656,13 @@ test("Play Segments on: the first enabled segment starts, the ends are armed, an
   });
 });
 
-test("segments a moment apart (Mark end, then Mark start at once), each twice: every one plays, then a pause", async () => {
+test("segments a moment apart (one added at the end of the other), each twice: every one plays, then a pause", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 10, 13);
     await markSegment(host, 13.2, 16);
     await markSegment(host, 40, 43);
-    for (const r of rows(host).slice(0, 2))
-      setRepeat(host, r.id, 2);
+    for (const r of rows(host).slice(0, 2)) setRepeat(host, r.id, 2);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -878,7 +914,10 @@ test("with a next item in the playlist, a segment ending at the end of the file 
     await host.settle(20);
     // The playlist has a next item: at the end of the file the player would open it.
     host.sequence = { canNext: true, canPrevious: false };
-    host.setSource({ position: 0, sequence: { next: true, previous: false } } as never);
+    host.setSource({
+      position: 0,
+      sequence: { next: true, previous: false },
+    } as never);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -928,6 +967,162 @@ test("after the chain ended, Play starts it again; Play after a seek into a segm
     await time.play(100);
     assert.deepEqual(to(time.jumps).at(-1), 10);
     assert.equal(host.source.paused, false);
+    await stop();
+  });
+});
+
+const near = (host: TestHost, seconds: number) =>
+  assert.ok(
+    Math.abs(host.source.position! - seconds) < 0.3,
+    `at ${host.source.position}, not ${seconds}`,
+  );
+
+const nextItem = async (host: TestHost, on: boolean) => {
+  host.sequence = { canNext: on, canPrevious: false };
+  host.setSource({ sequence: { next: on, previous: false } } as never);
+  await host.settle(20);
+};
+
+test("ended a moment before the end of the file (a next item in the playlist): Play starts the chain again", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 290, 300);
+    await nextItem(host, true);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(12_000);
+    assert.equal(host.source.paused, true);
+    near(host, 299.75);
+    await user(host, "play-pause");
+    await time.play(3000);
+    assert.deepEqual(to(time.jumps), [290, 290]);
+    assert.equal(host.source.phase, "ready");
+    await stop();
+  });
+});
+
+test("after the chain ended, a double click on a deactivated row plays that row, and Play there is not taken over", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 14);
+    await markSegment(host, 50, 60);
+    host.mounted().emit("set-enabled", rows(host)[1]!.id, false);
+    await host.settle(20);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(10_000);
+    assert.equal(host.source.paused, true);
+    host.mounted().emit("seek-to", rows(host)[1]!.id);
+    await time.play(3000);
+    assert.deepEqual(to(time.jumps), [10, 50]);
+    assert.equal(host.source.paused, false);
+    near(host, 53);
+    await stop();
+  });
+});
+
+test("after the chain ended, Play elsewhere plays on from there; a segment reached later is picked up at its end", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 14);
+    await markSegment(host, 120, 122);
+    host.mounted().emit("set-enabled", rows(host)[1]!.id, false);
+    await host.settle(20);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(6000);
+    assert.deepEqual(to(time.jumps), [10]);
+    assert.equal(host.source.paused, true);
+    // A segment added while paused there plays nothing at once.
+    host.setSource({ position: 100 });
+    await host.command("set-a").run();
+    host.setSource({ position: 104 });
+    await host.command("set-b").run();
+    await host.command("add").run();
+    await time.play(500);
+    assert.deepEqual(to(time.jumps), [10]);
+    assert.equal(host.source.paused, true);
+    // Play at 98, outside every active segment: no jump back to segment 1; the end of segment 3 (100–104) is
+    // picked up, and as the last active segment it ends the chain there.
+    await userSeek(host, -6);
+    await user(host, "play-pause");
+    await time.play(1000);
+    assert.deepEqual(to(time.jumps), [10]);
+    near(host, 99);
+    await time.play(6000);
+    assert.equal(host.source.paused, true);
+    near(host, 104);
+    await stop();
+  });
+});
+
+test("after the chain ended, the built-in A-B loop plays undisturbed, and clearing it while playing makes no jump", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 14);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(6000);
+    host.setSource({ loop: { a: 100, b: 110 } } as never);
+    await userSeek(host, 86);
+    await user(host, "play-pause");
+    await time.play(2000);
+    host.setSource({ loop: null } as never);
+    await time.play(2000);
+    assert.deepEqual(to(time.jumps), [10]);
+    assert.equal(host.source.paused, false);
+    await stop();
+  });
+});
+
+test("a next item that appears in the last moments of the file still moves the end of that pass", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 290, 300);
+    setRepeat(host, rows(host)[0]!.id, 2);
+    await host.settle(20);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(9000);
+    await nextItem(host, true);
+    await time.play(3000);
+    // The jump comes 0.25 s before the end of the file, though the playlist changed after the wait began.
+    assert.deepEqual(time.jumps, [
+      { at: 0, to: 290 },
+      { at: 9750, to: 290 },
+    ]);
+    assert.equal(host.source.phase, "ready");
+    // The playlist loses it again: the end is the end of the file once more, and the chain then pauses there.
+    await nextItem(host, false);
+    await time.play(12_000);
+    assert.equal(host.source.paused, true);
+    await stop();
+  });
+});
+
+test("held ‹ › on a listed segment: the fields follow every step, the seek bar and the watched ends once the steps pause", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 14);
+    const panel = host.mounted();
+    const id = rows(host)[0]!.id;
+    panel.emit("select", id);
+    await host.settle(20);
+    const before = JSON.stringify(ranges(host));
+    // Steps as a held button sends them, every 60 ms.
+    for (let i = 0; i < 5; i++) {
+      panel.emit("nudge", "b", 1);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    assert.equal(host.mounted().props["point-b"], "0:14.5");
+    assert.equal(rows(host)[0]!.b, "0:14.5");
+    assert.equal(JSON.stringify(ranges(host)), before);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await host.settle(20);
+    assert.notEqual(JSON.stringify(ranges(host)), before);
+    assert.ok(JSON.stringify(ranges(host)).includes("14.5"));
+    panel.emit("finish");
+    await host.settle(20);
     await stop();
   });
 });
@@ -1003,7 +1198,11 @@ test("woken too late to look before the end of the file: playback that ran into 
     await time.play(5000);
     await host.park();
     await host.advance(5000);
-    host.setSource({ phase: "ended", position: 300, terminalReason: "natural" });
+    host.setSource({
+      phase: "ended",
+      position: 300,
+      terminalReason: "natural",
+    });
     await time.play(100);
     assert.deepEqual(to(time.jumps), [290, 290, 290]);
     assert.equal(host.source.phase, "ready");
@@ -1012,7 +1211,11 @@ test("woken too late to look before the end of the file: playback that ran into 
     await host.park();
     await host.advance(4000);
     await userSeek(host, 1);
-    host.setSource({ phase: "ended", position: 300, terminalReason: "natural" });
+    host.setSource({
+      phase: "ended",
+      position: 300,
+      terminalReason: "natural",
+    });
     await time.play(3000);
     assert.deepEqual(to(time.jumps), [290, 290, 290]);
     assert.equal(host.source.phase, "ended");
@@ -1082,7 +1285,11 @@ test("an address keeps its saved segments past the length reported now; the seek
       [[10, 299.5]],
     );
     // The mini timeline too: a segment that starts past the reported end has no bar; its row stays.
-    const bars = host.mounted().props.bars as { id: number; a: number; b: number }[];
+    const bars = host.mounted().props.bars as {
+      id: number;
+      a: number;
+      b: number;
+    }[];
     assert.deepEqual(
       bars.map((bar) => [bar.id, bar.a, bar.b]),
       [[1, 10 / 299.5, 1]],
@@ -1329,7 +1536,10 @@ test("a video has at most 100 segments: Add segment says so and adds nothing", a
         "A video can have up to {} segments",
       ),
     );
-    await host.command("add").run().catch(() => {});
+    await host
+      .command("add")
+      .run()
+      .catch(() => {});
     await host.settle(20);
     assert.equal(rows(host).length, MAX_SEGMENTS);
     await stop();
@@ -1481,7 +1691,8 @@ test("row menus one after another with nothing chosen: no error, and the last on
     assert.deepEqual(host.menus.at(-1)!.x, 5);
     assert.deepEqual(present(), rowIds);
     // Several quickly in succession, while the items exist: the last menu is the last row's.
-    for (const i of [0, 2, 1, 0, 2]) panel.emit("row-menu", rows(host)[i]!.id, i, i);
+    for (const i of [0, 2, 1, 0, 2])
+      panel.emit("row-menu", rows(host)[i]!.id, i, i);
     await host.settle();
     assert.equal(host.menus.at(-1)!.x, 2);
     await host.command("row-play").run();
@@ -1490,7 +1701,8 @@ test("row menus one after another with nothing chosen: no error, and the last on
     assert.deepEqual(present(), []);
     // Several quickly right after the items were dropped (their scope still on its way out): one menu, the last.
     const before = opened();
-    for (const i of [2, 0, 1, 0]) panel.emit("row-menu", rows(host)[i]!.id, 10 + i, 0);
+    for (const i of [2, 0, 1, 0])
+      panel.emit("row-menu", rows(host)[i]!.id, 10 + i, 0);
     await until(host, () => present().length === 3);
     await host.settle();
     assert.equal(opened(), before + 1);

@@ -15,15 +15,15 @@ the list.
 **New segment** (the editor):
 
 - **Set A here** puts the start at the playing position, **Set B here** the
-  end. A point that is set shows its time: click it to type another
-  (`1:15.5`, `75.5` or `1:01:15`), use **‹ ›** to move it 0.1 s (hold to
-  repeat), or **×** to clear it. A line under the fields says what to do next,
+  end. A point that is set shows its time instead of the button: click it to
+  type another (`1:15.5`, `75.5` or `1:01:15`), use **‹ ›** to move it
+  0.1 s (hold to repeat), or **×** to clear it. A line under the fields says what to do next,
   or why a point was refused.
 - The rules are the Playback panel's: B set without A starts the segment at
   the beginning of the video; B must be at least 0.5 s after A; setting A at
   or after B clears B. A typed time outside the video is refused and the field
   stays open.
-- **Play this segment − 1 + times** sets how often it plays before the next
+- **Repeat − 1× +** sets how often it plays before the next
   (1 to 99; click the number to type it; another number is refused and the
   line under the fields says so).
 - **Add segment** puts it at the end of the list and empties the editor. The
@@ -31,11 +31,11 @@ the list.
   file drops the draft.
 
 **Editing a segment**: click its row (or its bar on the small timeline). The
-editor shows _Edit segment N_ and works on that segment directly: Set A here,
-Set B here, typed times, ‹ ›, the repeat count and dragging its **A** and **B**
-flags on the small timeline change it at once (the A or B field shows the
-time while you drag). **Done** or **Esc** returns to
-a new segment. The times are changed only here, not in the rows, so there is
+editor shows _Edit segment N_ and works on that segment directly: **Here**
+(where × is for a new segment; it moves the point to the playing position), typed times, ‹ ›, the repeat count
+and dragging its **A** and **B** flags on the small timeline change it at once
+(the A or B field shows the time while you drag). **Done** or **Esc** returns
+to a new segment. The times are changed only here, not in the rows, so there is
 one way to change them.
 
 **The small timeline** shows the whole video: the chapters (as ticks), every
@@ -52,16 +52,18 @@ all is on.
 playback jumps to the start of the first one, and from the end of each segment
 to the start of the next. **Repeat all** starts again from the first segment
 after the last; without it, playback pauses at the end of the last segment.
-Press Play there and the chain starts again from the first active segment;
-seek into a segment first and it goes on from that one.
+Press Play while playback is still where the chain paused and it starts again
+from the first active segment; anywhere else Play simply plays on, and the
+chain continues from the segment you are in or the next end you reach.
 
 **The list**, one row per segment: the number (a play mark on the segment
 playing), its times and length, and **×N** when it plays more than once (click
 it to change the count). The row being edited has the selection colour and an
 accent edge.
 
-- Click a row to edit it; double-click it to play from its start (with Play
-  segments on, the chain continues from there).
+- Click a row to edit it; double-click it to play from its start (it does not
+  open the editor; with Play segments on, the chain continues from there, and
+  a switched-off row is played all the same).
 - Drag a row (anywhere but its buttons; the grip at its left shows it) to
   reorder the segments.
 - The **eye** switches a segment off: it keeps its place, is skipped, and is
