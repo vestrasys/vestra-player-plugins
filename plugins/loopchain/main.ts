@@ -174,7 +174,11 @@ export default function activate(plugin: Plugin) {
 
   // Declared first, in the synchronous part of activate. Named: an update of the plugin keeps their conditions.
   // Playback is about to reach a watched segment end (LEAD seconds of real time before it), or a seek landed near one.
-  const ends = plugin.trigger("ends").enter((event) => crossing(event));
+  const ends = plugin.trigger("ends").enter((event) => {
+    // Kept at once: a late wake may bring the end of the file before the wait reads anything (endOfFile).
+    heading = event.state;
+    return crossing(event);
+  });
   // The speed the lead was worked out for: left when the user changes the speed, and the ends are armed again.
   const speed = plugin
     .trigger("speed")
@@ -396,6 +400,8 @@ export default function activate(plugin: Plugin) {
     when: number;
     sourceId: number;
   } | null = null;
+  /** The state the ends trigger's last `enter` carried: where playback was on its way to an end. */
+  let heading: PlayerState | null = null;
 
   /**
    * Wait until playback crosses the next watched end ahead of `from` and
@@ -536,7 +542,9 @@ export default function activate(plugin: Plugin) {
    * as reached. A seek after the end plays on. Only playback that ran into
    * the end counts, as for any end: a wait must have been timed for that
    * end, and the time since its last look must cover the way to the end of
-   * the file (a seek of the user to the end does not).
+   * the file (a seek of the user to the end does not); or the ends trigger
+   * saw playback on its way to that end and no pause, seek or speed change
+   * came since (a wake too late for the wait to look before the end).
    */
   async function endOfFile(event: TriggerEvent) {
     await ready;
@@ -552,31 +560,54 @@ export default function activate(plugin: Plugin) {
       return;
     const near = tailAt(state.rate);
     const target = atFileEnd(segments, chain, state.duration, near);
+    if (!target) return;
+    // The evidence that playback ran into the end, and the state to pin the action to.
+    let pin: PlayerState | null = null;
     const way = approach;
     if (
-      !target ||
-      !way ||
-      way.sourceId !== state.sourceId ||
-      way.b !== target.b
+      way &&
+      way.sourceId === state.sourceId &&
+      way.b === target.b &&
+      state.duration - way.at <=
+        ((timing.now() - way.when) / 1000) * way.rate + near
     )
-      return;
-    const ran = ((timing.now() - way.when) / 1000) * way.rate;
-    if (state.duration - way.at > ran + near) return;
+      pin = state;
+    // Woken late (from standby, say), the wait may never have looked before the end: the ends trigger's `enter`
+    // saw playback on its way to it, and pinned to that state nobody has paused, seeked or changed the speed since.
+    const seen = heading;
+    if (
+      !pin &&
+      seen &&
+      seen.sourceId === state.sourceId &&
+      seen.phase === "ready" &&
+      !seen.paused &&
+      seen.position !== null &&
+      seen.position < target.b &&
+      upcoming(segments, chain, seen.position)?.b === target.b
+    )
+      pin = seen;
+    if (!pin) return;
     const step = reach(segments, chain, target, settings.value.repeatAll);
     if (step.kind === "none") return;
+    // Still at the end (the timer may have started the next pass meanwhile), and nothing came since the pinned
+    // state: checked on a state read now, which the seek is then pinned to (a state a trigger carried is not
+    // always one `ifCurrent` holds the call to).
+    const now = await look();
+    if (
+      !now ||
+      !here(now) ||
+      now.phase !== "ended" ||
+      !player.isCurrent(pin)
+    )
+      return;
     if (step.kind === "seek") {
       try {
-        await player.seek(step.to, { ifCurrent: state });
+        await player.seek(step.to, { ifCurrent: now });
       } catch (error) {
         if ((error as PluginError).code !== "stale" && !stopped)
           log("jump", error);
         return;
       }
-    } else {
-      // A pause: the file has stopped at its end already, if it still has (the timer may have started the next
-      // pass meanwhile).
-      const now = await look();
-      if (!now || !here(now) || now.phase !== "ended") return;
     }
     chain = step.chain;
     changed();
@@ -825,24 +856,61 @@ export default function activate(plugin: Plugin) {
    * when one of them ran, another menu opens, the list changes or another
    * file opens: in the palette they never point at a row that is not the one
    * right-clicked, and they need no disabled state.
+   *
+   * A menu opened while they exist (another row, or the same one again, with
+   * nothing chosen) keeps them and points them at its row. Once dropped they
+   * are declared again only after the old scope is gone (its ids are still
+   * held until then), and of right-clicks that come faster than that only
+   * the last one opens its menu.
    */
   let rowScope: Scope | null = null;
+  let rowItems: Command[] = [];
+  /** The row the items act on. */
+  let rowId: number | null = null;
+  /** The disposal of the dropped scopes. */
+  let rowGone: Promise<unknown> = Promise.resolve();
+  /** Counts the row menus asked for: only the latest one opens. */
+  let rowAsked = 0;
   function dropRow() {
     const scope = rowScope;
     rowScope = null;
-    if (scope) void scope.dispose();
+    rowItems = [];
+    rowId = null;
+    if (scope)
+      rowGone = Promise.all([
+        rowGone,
+        scope.dispose().catch((error: unknown) => {
+          if (!stopped) log("row menu", error);
+        }),
+      ]);
   }
-  function rowCommands(id: number): (Command | null)[] {
-    dropRow();
+  /** The row items pointed at `id`; null when a newer right-click came meanwhile. */
+  async function rowCommands(id: number): Promise<Command[] | null> {
+    const asked = ++rowAsked;
+    while (!rowScope) {
+      const gone = rowGone;
+      await gone;
+      if (asked !== rowAsked || stopped) return null;
+      if (!rowScope && gone === rowGone) declareRow();
+    }
+    if (asked !== rowAsked) return null;
+    rowId = id;
+    plugin.update();
+    return rowItems;
+  }
+  function declareRow() {
     const scope = plugin.scope();
     rowScope = scope;
-    const row = () => (here() ? segments.find((s) => s.id === id) : undefined);
+    const row = () =>
+      here() && rowId !== null
+        ? segments.find((s) => s.id === rowId)
+        : undefined;
     const once = (run: (s: Segment) => unknown) => () => {
       const s = row();
       dropRow();
       if (s) return run(s);
     };
-    return [
+    rowItems = [
       scope.commands.add({
         id: "row-play",
         title: "Play This Segment",
@@ -909,15 +977,19 @@ export default function activate(plugin: Plugin) {
             playing: s.id === shown,
           }))
         : [],
+      // Inside the length reported now: an address may report less than its saved segments reach, and a
+      // segment that starts at or past that end has nothing to draw (its row still lists it).
       bars:
         length > 0
-          ? segments.map((s) => ({
-              id: s.id,
-              a: s.a / length,
-              b: Math.min(1, s.b / length),
-              enabled: s.enabled,
-              playing: s.id === shown,
-            }))
+          ? segments
+              .filter((s) => s.a < length)
+              .map((s) => ({
+                id: s.id,
+                a: s.a / length,
+                b: Math.min(1, s.b / length),
+                enabled: s.enabled,
+                playing: s.id === shown,
+              }))
           : [],
       head:
         position !== null && length > 0
@@ -993,14 +1065,17 @@ export default function activate(plugin: Plugin) {
     if (next) edit(next);
   });
   // A row: its own actions, then the tab's. Elsewhere in the tab: the tab's.
-  on_("rowMenu", (id: number, x: number, y: number) => {
-    menu(
-      [...rowCommands(Number(id)), null, toggle, repeatAll, null, markCommand],
-      Number(x),
-      Number(y),
-    );
+  on_("rowMenu", async (id: number, x: number, y: number) => {
+    const items = await rowCommands(Number(id));
+    if (items)
+      menu(
+        [...items, null, toggle, repeatAll, null, markCommand],
+        Number(x),
+        Number(y),
+      );
   });
   on_("contextMenu", (x: number, y: number) => {
+    rowAsked++;
     dropRow();
     menu([toggle, repeatAll, null, markCommand], Number(x), Number(y));
   });

@@ -53,9 +53,9 @@ The tab's right-click menu has _Play Segments_, _Repeat All_ and _Mark
 Segment Start or End_; on a row it has the row's three actions first. The
 command palette lists them under **Loop Chain**, with _Undo Delete Segment_
 and _Loops Tab_. The row actions exist only while a row's menu is open for
-that row: they go once one of them ran, another menu opens, the list changes
-or another file opens, so the palette never shows them for a row you did not
-pick. None has a key of its own (the player's
+that row: another row's menu points them at that row, and they go once one of
+them ran, the tab's own menu opens, the list changes or another file opens,
+so the palette never shows them for a row you did not pick last. None has a key of its own (the player's
 A-B loop uses `[` `]` `{` `}` `\`); give them keys in **Keyboard Shortcuts** if
 you like.
 
