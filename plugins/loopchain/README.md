@@ -8,56 +8,93 @@ watch only the scenes you care about.
 
 ## Use it
 
-Open the **Loops** tab in the sidebar.
+Open the **Loops** tab in the sidebar. It is laid out like the A-B Loop
+section of the Playback panel: the editor at the top, then the switches and
+the list.
 
-- **Mark start**, then **Mark end**, adds a segment from the first position to
-  the second at the end of the list. The two presses may be in either order on
-  the timeline: if you went back before pressing Mark end, the earlier
-  position is the start. A segment needs at least 0.5 s; a shorter one is not
-  added and the start stays marked, so you can press Mark end again later.
-  Opening another file in between drops the start.
-- **Play segments** plays the active segments in list order: playback jumps to
-  the start of the first one, and from the end of each segment to the start of
-  the next. **Repeat all** starts again from the first segment after the last;
-  without it, playback pauses at the end of the last segment and stays there
-  until you start the chain again (turn Play segments off and on, or
-  double-click a segment).
-- **The small timeline** shows the whole file with every segment and the
-  playhead. Drag either end of a segment to move it.
-- **The list**, one row per segment:
-  - Drag a row to reorder the segments.
-  - Click a time to type a new one (`1:15.5`, `75.5` or `1:01:15`); Enter
-    keeps it, Esc drops it. For a file of an hour or more the list shows whole
-    seconds (`1:02:05`) so a row fits a narrow sidebar; the segment keeps its
-    tenths.
-  - Click **×1** to set how many times the segment plays before the next
-    (1 to 99).
-  - The **eye** switches a segment off: it keeps its place, is skipped, and is
-    drawn dimmer. Click it again to switch the segment back on.
-  - **✕** deletes the segment; the note on the video has **Undo**.
-  - Double-click a row to play from its start; with Play segments on, the
-    chain continues from there.
-  - Right-click a row for its menu: _Play This Segment_, _Segment Active_,
-    _Delete Segment_, then the tab's commands.
-- The **seek bar** shows the segments as ranges: the playing one in the accent
-  colour, the others shaded.
+**New segment** (the editor):
+
+- **Set A here** puts the start at the playing position, **Set B here** the
+  end. A point that is set shows its time: click it to type another
+  (`1:15.5`, `75.5` or `1:01:15`), use **‹ ›** to move it 0.1 s (hold to
+  repeat), or **×** to clear it. A line under the fields says what to do next,
+  or why a point was refused.
+- The rules are the Playback panel's: B set without A starts the segment at
+  the beginning of the video; B must be at least 0.5 s after A; setting A at
+  or after B clears B. A typed time outside the video is refused and the field
+  stays open.
+- **Play this segment − 1 + times** sets how often it plays before the next
+  (1 to 99; click the number to type it; another number is refused and the
+  line under the fields says so).
+- **Add segment** puts it at the end of the list and empties the editor. The
+  draft's points are also drawn on the seek bar as markers. Opening another
+  file drops the draft.
+
+**Editing a segment**: click its row (or its bar on the small timeline). The
+editor shows _Edit segment N_ and works on that segment directly: Set A here,
+Set B here, typed times, ‹ ›, the repeat count and dragging its **A** and **B**
+flags on the small timeline change it at once (the A or B field shows the
+time while you drag). **Done** or **Esc** returns to
+a new segment. The times are changed only here, not in the rows, so there is
+one way to change them.
+
+**The small timeline** shows the whole video: the chapters (as ticks), every
+segment (each at least a few pixels wide, with a gap between neighbours, so
+short segments next to each other stay apart; a switched-off one as an
+outline), the position, and the draft or
+the edited segment in the accent with its flags. While you edit a segment it
+zooms in on its neighbourhood (four times the segment's length, at least 20 s;
+the times shown are at its top left). While segments play, its top right says
+which one and which of its plays: _Segment 2 · 1 / 3_, with _∞_ when Repeat
+all is on.
+
+**Play segments** (the switch) plays the active segments in list order:
+playback jumps to the start of the first one, and from the end of each segment
+to the start of the next. **Repeat all** starts again from the first segment
+after the last; without it, playback pauses at the end of the last segment.
+Press Play there and the chain starts again from the first active segment;
+seek into a segment first and it goes on from that one.
+
+**The list**, one row per segment: the number (a play mark on the segment
+playing), its times and length, and **×N** when it plays more than once (click
+it to change the count). The row being edited has the selection colour and an
+accent edge.
+
+- Click a row to edit it; double-click it to play from its start (with Play
+  segments on, the chain continues from there).
+- Drag a row (anywhere but its buttons; the grip at its left shows it) to
+  reorder the segments.
+- The **eye** switches a segment off: it keeps its place, is skipped, and is
+  drawn dimmer. Click it again to switch the segment back on.
+- **✕** deletes the segment; the note on the video has **Undo**.
+- For a file of an hour or more the list shows whole seconds (`1:02:05`) so a
+  row fits a narrow sidebar; the segment keeps its tenths.
+- Right-click anywhere on a row for its menu: _Play This Segment_, _Segment Active_,
+  _Delete Segment_, then the tab's switches.
+
+The **seek bar** shows the active segments as ranges: the one being edited
+(else the one playing) in the accent colour, the others shaded. Switched-off
+segments are not drawn there (the seek bar has only these two styles), except
+the one being edited.
 
 The segments are saved for each video (their order, times, repeat counts and
 whether each is on) and come back when you open the video again. Play
 segments is off whenever the player starts; while the player runs it stays as
 you set it, also when you open another file: a file with segments then starts
 at its first one, a file without plays normally, and the first segment you
-mark there plays at once. Repeat all is remembered.
+add there plays at once. Repeat all is remembered.
 
-The tab's right-click menu has _Play Segments_, _Repeat All_ and _Mark
-Segment Start or End_; on a row it has the row's three actions first. The
-command palette lists them under **Loop Chain**, with _Undo Delete Segment_
-and _Loops Tab_. The row actions exist only while a row's menu is open for
-that row: another row's menu points them at that row, and they go once one of
-them ran, the tab's own menu opens, the list changes or another file opens,
-so the palette never shows them for a row you did not pick last. None has a key of its own (the player's
-A-B loop uses `[` `]` `{` `}` `\`); give them keys in **Keyboard Shortcuts** if
-you like.
+The tab's right-click menu has _Play Segments_, _Repeat All_, _Set Segment
+Start (A)_, _Set Segment End (B)_ and _Add Segment_; on a row it has the row's
+three actions first. The command palette lists them under **Loop Chain**, with
+_Clear Segment Start (A)_, _Clear Segment End (B)_, _Undo Delete Segment_ and
+_Loops Tab_; a command that cannot run says why. Set A and Set B act on the
+segment being edited while there is one. The row actions exist only while a
+row's menu is open for that row: another row's menu points them at that row,
+and they go once one of them ran, the tab's own menu opens, the list changes
+or another file opens, so the palette never shows them for a row you did not
+pick last. None has a key of its own (the player's A-B loop uses `[` `]` `{`
+`}` `\`); give them keys in **Keyboard Shortcuts** if you like.
 
 ## How the jumps work
 
@@ -65,8 +102,8 @@ you like.
   segment plays, the ends of other segments inside it are passed through.
 - **An end counts only when playback crosses it.** A jump (the plugin's own
   or your seek) that lands on or just after an end does not count as reaching
-  it, so segments a moment apart (Mark end, then Mark start right away) each
-  play in turn.
+  it, so segments a moment apart (one ending where the next starts) each play
+  in turn.
 - **Seeking while segments play**: playback follows the segment you are in.
   Seek into another segment and the chain continues from that one (its first
   play) when you reach its end. Seek outside every segment and playback goes
@@ -82,9 +119,12 @@ you like.
   continues at the next end playback reaches.
 - **A segment that ends at the end of the file** repeats or moves on whether
   the plugin's timer or the end of the file comes first: when the file ends
-  first, that end counts as reached and the jump starts playback again. A seek
-  of yours to the end of the file is not playback reaching it, and does not
-  jump.
+  first, that end counts as reached and the jump starts playback again. When
+  the playlist has a next item, the player would open it at the end of the
+  file, so with Play segments on such a segment is played to a quarter of a
+  second (of real time) before the end of the file and the jump comes there;
+  its saved end does not change. A seek of yours to the end of the file is not
+  playback reaching it, and does not jump.
 - **The player's own A-B loop** (the `[` and `]` keys) wins: while it is set,
   Loop Chain does not jump. Loop Chain never uses that loop itself, so the
   two do not interfere.
@@ -108,7 +148,7 @@ at any speed. A change of speed re-arms the watch at once.
   length can change from one opening to the next, the saved times stay as
   they are; the seek bar and the jumps hold them inside the length reported
   now.
-- Up to 100 segments per video (Mark start says so when a video has them
+- Up to 100 segments per video (Add segment says so when a video has them
   all); the segments of the 200 most recently used videos are kept. A damaged
   entry in the saved segments costs only that video's segments.
 - Each jump is a seek: on a video with keyframes far apart a jump can take a

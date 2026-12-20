@@ -491,3 +491,31 @@ export function readChain(value: unknown): Chain {
     done: v.done === true,
   };
 }
+
+/**
+ * Seconds of real time before the end of the file at which a segment ending
+ * there is left when the player would go on to another file at its end (a
+ * playlist with a next item): the jump then comes before the end, so the
+ * player never reaches it and the chain keeps the file. Measured jumps land
+ * within about 70 ms at 4×, so this leaves room.
+ */
+export const END_MARGIN = 0.25;
+
+/**
+ * `segments` as playback uses them when the end of the file must not be
+ * reached: each end later than `END_MARGIN × rate` before the end of the
+ * file is moved there (never closer than a tenth of a second to its start).
+ * The stored segments keep their ends; unchanged without a known length.
+ */
+export function heldBeforeEnd(
+  segments: Segment[],
+  duration: number | null,
+  rate: number,
+): Segment[] {
+  if (duration === null || !(duration > 0)) return segments;
+  const cut = duration - END_MARGIN * positive(rate);
+  if (segments.every((s) => s.b <= cut)) return segments;
+  return segments.map((s) =>
+    s.b > cut ? { ...s, b: Math.max(s.a + 0.1, cut) } : s,
+  );
+}
