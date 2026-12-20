@@ -4,91 +4,103 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: main.ts:204
+#: main.ts:294
 msgid "Segment {}"
 msgstr ""
 
-#: main.ts:204
+#: main.ts:295
 msgid "Segment {} (off)"
 msgstr ""
 
-#: main.ts:305
+#: main.ts:594
 msgid "Play Segments: On"
 msgstr ""
 
-#: main.ts:305
+#: main.ts:594
 msgid "Play Segments: Off"
 msgstr ""
 
-#: main.ts:311
+#: main.ts:600
 msgid "Repeat All: On"
 msgstr ""
 
-#: main.ts:311
+#: main.ts:600
 msgid "Repeat All: Off"
 msgstr ""
 
-#: main.ts:323
+#: main.ts:613
 msgid "Open a video to mark segments"
 msgstr ""
 
-#: main.ts:325
+#: main.ts:617
 msgid "A video can have up to {} segments"
 msgstr ""
 
-#: main.ts:329
+#: main.ts:622
 msgid "Segment start: {}"
 msgstr ""
 
-#: main.ts:332
+#: main.ts:627
 msgid "A segment must be at least {} s long"
 msgstr ""
 
-#: main.ts:339
+#: main.ts:636
 msgid "Segment {} added: {} – {}"
 msgstr ""
 
-#: main.ts:356
+#: main.ts:664
 msgid "Segment {} deleted"
 msgstr ""
 
-#: main.ts:356
+#: main.ts:665
 msgid "Undo"
 msgstr ""
 
-#: main.ts:385
+#: main.ts:709
 msgid "Type a time like 1:15.5"
 msgstr ""
 
-#: main.ts:392
+#: main.ts:723
 msgid "Type how many times the segment plays, 1 to 99"
 msgstr ""
 
-#: main.ts:397
+#: main.ts:732
 msgid "Play Segments"
 msgstr ""
 
-#: main.ts:397 main.ts:401 main.ts:406 main.ts:407 main.ts:414 manifest.json
+#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
 msgid "Loop Chain"
 msgstr ""
 
-#: main.ts:400
+#: main.ts:740
 msgid "Repeat All"
 msgstr ""
 
-#: main.ts:406
+#: main.ts:748
 msgid "Mark Segment Start or End"
 msgstr ""
 
-#: main.ts:407
+#: main.ts:755
 msgid "Undo Delete Segment"
 msgstr ""
 
-#: main.ts:410
+#: main.ts:769
+msgid "Play This Segment"
+msgstr ""
+
+#: main.ts:780
+msgid "Segment Active"
+msgstr ""
+
+#: main.ts:792
+msgid "Delete Segment"
+msgstr ""
+
+#: main.ts:804
 msgid "Loops"
 msgstr ""
 
-#: main.ts:413
+#: main.ts:808
 msgid "Loops Tab"
 msgstr ""
 
@@ -118,67 +130,67 @@ msgstr ""
 msgid "a-b repeat"
 msgstr ""
 
-#: ui/tab.slint:373
+#: ui/tab.slint:417
 msgid "Start: click to type a time"
 msgstr ""
 
-#: ui/tab.slint:385
+#: ui/tab.slint:429
 msgid "End: click to type a time"
 msgstr ""
 
 #. how many times a segment plays ("×2").
-#: ui/tab.slint:390
+#: ui/tab.slint:434
 msgid "×{}"
 msgstr ""
 
-#: ui/tab.slint:393
+#: ui/tab.slint:437
 msgid "Plays this many times: click to change"
 msgstr ""
 
-#: ui/tab.slint:402
+#: ui/tab.slint:446
 msgid "Deactivate: skip this segment"
 msgstr ""
 
-#: ui/tab.slint:402
+#: ui/tab.slint:446
 msgid "Activate: play this segment"
 msgstr ""
 
-#: ui/tab.slint:408
+#: ui/tab.slint:452
 msgid "Deactivate"
 msgstr ""
 
-#: ui/tab.slint:408
+#: ui/tab.slint:452
 msgid "Activate"
 msgstr ""
 
-#: ui/tab.slint:418 ui/tab.slint:426
+#: ui/tab.slint:462 ui/tab.slint:470
 msgid "Delete"
 msgstr ""
 
-#: ui/tab.slint:468
+#: ui/tab.slint:525
 msgid "Play segments"
 msgstr ""
 
-#: ui/tab.slint:469
+#: ui/tab.slint:526
 msgid "Play the active segments one after another"
 msgstr ""
 
-#: ui/tab.slint:475
+#: ui/tab.slint:532
 msgid "Repeat all"
 msgstr ""
 
-#: ui/tab.slint:476
+#: ui/tab.slint:533
 msgid "After the last segment, start again from the first"
 msgstr ""
 
-#: ui/tab.slint:483
+#: ui/tab.slint:540
 msgid "No enabled segments"
 msgstr ""
 
-#: ui/tab.slint:527
+#: ui/tab.slint:585
 msgid "Mark end"
 msgstr ""
 
-#: ui/tab.slint:527
+#: ui/tab.slint:585
 msgid "Mark start"
 msgstr ""

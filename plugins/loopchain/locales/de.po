@@ -1,0 +1,247 @@
+# Machine translation by the plugin's author (a language model), 2026-12-20; not reviewed.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: main.ts:294
+#, x-machine
+msgid "Segment {}"
+msgstr "Abschnitt {}"
+
+#: main.ts:295
+#, x-machine
+msgid "Segment {} (off)"
+msgstr "Abschnitt {} (aus)"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: On"
+msgstr "Abschnitte abspielen: Ein"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: Off"
+msgstr "Abschnitte abspielen: Aus"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: On"
+msgstr "Alle wiederholen: Ein"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: Off"
+msgstr "Alle wiederholen: Aus"
+
+#: main.ts:613
+#, x-machine
+msgid "Open a video to mark segments"
+msgstr "Öffne ein Video, um Abschnitte zu markieren"
+
+#: main.ts:617
+#, x-machine
+msgid "A video can have up to {} segments"
+msgstr "Ein Video kann bis zu {} Abschnitte haben"
+
+#: main.ts:622
+#, x-machine
+msgid "Segment start: {}"
+msgstr "Abschnittsbeginn: {}"
+
+#: main.ts:627
+#, x-machine
+msgid "A segment must be at least {} s long"
+msgstr "Ein Abschnitt muss mindestens {} s lang sein"
+
+#: main.ts:636
+#, x-machine
+msgid "Segment {} added: {} – {}"
+msgstr "Abschnitt {} hinzugefügt: {} – {}"
+
+#: main.ts:664
+#, x-machine
+msgid "Segment {} deleted"
+msgstr "Abschnitt {} gelöscht"
+
+#: main.ts:665
+#, x-machine
+msgid "Undo"
+msgstr "Rückgängig"
+
+#: main.ts:709
+#, x-machine
+msgid "Type a time like 1:15.5"
+msgstr "Gib eine Zeit wie 1:15.5 ein"
+
+#: main.ts:723
+#, x-machine
+msgid "Type how many times the segment plays, 1 to 99"
+msgstr "Gib ein, wie oft der Abschnitt läuft, 1 bis 99"
+
+#: main.ts:732
+#, x-machine
+msgid "Play Segments"
+msgstr "Abschnitte abspielen"
+
+#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
+#, x-machine
+msgid "Loop Chain"
+msgstr "Loop Chain"
+
+#: main.ts:740
+#, x-machine
+msgid "Repeat All"
+msgstr "Alle wiederholen"
+
+#: main.ts:748
+#, x-machine
+msgid "Mark Segment Start or End"
+msgstr "Abschnittsbeginn oder -ende markieren"
+
+#: main.ts:755
+#, x-machine
+msgid "Undo Delete Segment"
+msgstr "Löschen des Abschnitts rückgängig machen"
+
+#: main.ts:769
+#, x-machine
+msgid "Play This Segment"
+msgstr "Diesen Abschnitt abspielen"
+
+#: main.ts:780
+#, x-machine
+msgid "Segment Active"
+msgstr "Abschnitt aktiv"
+
+#: main.ts:792
+#, x-machine
+msgid "Delete Segment"
+msgstr "Abschnitt löschen"
+
+#: main.ts:804
+#, x-machine
+msgid "Loops"
+msgstr "Schleifen"
+
+#: main.ts:808
+#, x-machine
+msgid "Loops Tab"
+msgstr "Tab „Schleifen“"
+
+#: manifest.json
+#, x-machine
+msgid "Mark several A-B segments of a video and play them one after another, each as often as you like"
+msgstr "Mehrere A-B-Abschnitte eines Videos markieren und nacheinander abspielen, jeden so oft du willst"
+
+#: manifest.json
+#, x-machine
+msgid ""
+"Loop Chain plays the parts of a video you choose, in the order you choose: practise a dance routine or a guitar solo section by section, drill the hard lines of a lesson, or watch only the scenes you care about. In the Loops tab, Mark start and Mark end add a segment at the playing position; drag its ends on the small timeline or type the times, set how many times it plays, drag rows to reorder them, and switch a segment off without deleting it. With Play segments on, the player jumps from the end of each segment to the start of the next; Repeat all starts again from the first one, otherwise playback pauses after the last. The seek bar shows the segments, and they are saved for each video and come back when you open it again.\n"
+"→ Sidebar: Loops tab"
+msgstr ""
+"Loop Chain spielt die Teile eines Videos, die du auswählst, in der Reihenfolge, die du wählst: übe eine Choreografie oder ein Gitarrensolo Abschnitt für Abschnitt, wiederhole die schweren Stellen einer Lektion oder sieh nur die Szenen, die dich interessieren. Im Tab „Schleifen“ fügen „Anfang markieren“ und „Ende markieren“ einen Abschnitt an der Wiedergabeposition hinzu; ziehe seine Enden auf der kleinen Zeitleiste oder tippe die Zeiten ein, lege fest, wie oft er läuft, ziehe Zeilen, um sie umzuordnen, und schalte einen Abschnitt aus, ohne ihn zu löschen. Mit „Abschnitte abspielen“ springt der Player vom Ende jedes Abschnitts zum Anfang des nächsten; „Alle wiederholen“ beginnt wieder beim ersten, sonst hält die Wiedergabe nach dem letzten an. Die Suchleiste zeigt die Abschnitte; sie werden für jedes Video gespeichert und sind wieder da, wenn du es erneut öffnest.\n"
+"→ Seitenleiste: Tab „Schleifen“"
+
+#: manifest.json
+#, x-machine
+msgid "playback"
+msgstr "Wiedergabe"
+
+#: manifest.json
+#, x-machine
+msgid "loop"
+msgstr "Schleife"
+
+#: manifest.json
+#, x-machine
+msgid "practice"
+msgstr "Üben"
+
+#: manifest.json
+#, x-machine
+msgid "a-b repeat"
+msgstr "A-B-Wiederholung"
+
+#: ui/tab.slint:417
+#, x-machine
+msgid "Start: click to type a time"
+msgstr "Anfang: klicken, um eine Zeit einzugeben"
+
+#: ui/tab.slint:429
+#, x-machine
+msgid "End: click to type a time"
+msgstr "Ende: klicken, um eine Zeit einzugeben"
+
+#. how many times a segment plays ("×2").
+#: ui/tab.slint:434
+#, x-machine
+msgid "×{}"
+msgstr "×{}"
+
+#: ui/tab.slint:437
+#, x-machine
+msgid "Plays this many times: click to change"
+msgstr "Wird so oft abgespielt: klicken zum Ändern"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Deactivate: skip this segment"
+msgstr "Deaktivieren: diesen Abschnitt überspringen"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Activate: play this segment"
+msgstr "Aktivieren: diesen Abschnitt abspielen"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Deactivate"
+msgstr "Deaktivieren"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Activate"
+msgstr "Aktivieren"
+
+#: ui/tab.slint:462 ui/tab.slint:470
+#, x-machine
+msgid "Delete"
+msgstr "Löschen"
+
+#: ui/tab.slint:525
+#, x-machine
+msgid "Play segments"
+msgstr "Abschnitte abspielen"
+
+#: ui/tab.slint:526
+#, x-machine
+msgid "Play the active segments one after another"
+msgstr "Die aktiven Abschnitte nacheinander abspielen"
+
+#: ui/tab.slint:532
+#, x-machine
+msgid "Repeat all"
+msgstr "Alle wiederholen"
+
+#: ui/tab.slint:533
+#, x-machine
+msgid "After the last segment, start again from the first"
+msgstr "Nach dem letzten Abschnitt wieder beim ersten beginnen"
+
+#: ui/tab.slint:540
+#, x-machine
+msgid "No enabled segments"
+msgstr "Keine aktiven Abschnitte"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark end"
+msgstr "Ende markieren"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark start"
+msgstr "Anfang markieren"

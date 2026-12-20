@@ -1,0 +1,247 @@
+# Machine translation by the plugin's author (a language model), 2026-12-20; not reviewed.
+msgid ""
+msgstr ""
+"Language: ko\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: main.ts:294
+#, x-machine
+msgid "Segment {}"
+msgstr "구간 {}"
+
+#: main.ts:295
+#, x-machine
+msgid "Segment {} (off)"
+msgstr "구간 {} (꺼짐)"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: On"
+msgstr "구간 재생: 켬"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: Off"
+msgstr "구간 재생: 끔"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: On"
+msgstr "모두 반복: 켬"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: Off"
+msgstr "모두 반복: 끔"
+
+#: main.ts:613
+#, x-machine
+msgid "Open a video to mark segments"
+msgstr "구간을 표시하려면 동영상을 여세요"
+
+#: main.ts:617
+#, x-machine
+msgid "A video can have up to {} segments"
+msgstr "동영상 하나에 구간은 최대 {}개입니다"
+
+#: main.ts:622
+#, x-machine
+msgid "Segment start: {}"
+msgstr "구간 시작: {}"
+
+#: main.ts:627
+#, x-machine
+msgid "A segment must be at least {} s long"
+msgstr "구간은 {}초 이상이어야 합니다"
+
+#: main.ts:636
+#, x-machine
+msgid "Segment {} added: {} – {}"
+msgstr "구간 {} 추가됨: {} – {}"
+
+#: main.ts:664
+#, x-machine
+msgid "Segment {} deleted"
+msgstr "구간 {} 삭제됨"
+
+#: main.ts:665
+#, x-machine
+msgid "Undo"
+msgstr "실행 취소"
+
+#: main.ts:709
+#, x-machine
+msgid "Type a time like 1:15.5"
+msgstr "1:15.5처럼 시간을 입력하세요"
+
+#: main.ts:723
+#, x-machine
+msgid "Type how many times the segment plays, 1 to 99"
+msgstr "구간을 재생할 횟수를 1~99로 입력하세요"
+
+#: main.ts:732
+#, x-machine
+msgid "Play Segments"
+msgstr "구간 재생"
+
+#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
+#, x-machine
+msgid "Loop Chain"
+msgstr "Loop Chain"
+
+#: main.ts:740
+#, x-machine
+msgid "Repeat All"
+msgstr "모두 반복"
+
+#: main.ts:748
+#, x-machine
+msgid "Mark Segment Start or End"
+msgstr "구간 시작 또는 끝 표시"
+
+#: main.ts:755
+#, x-machine
+msgid "Undo Delete Segment"
+msgstr "구간 삭제 실행 취소"
+
+#: main.ts:769
+#, x-machine
+msgid "Play This Segment"
+msgstr "이 구간 재생"
+
+#: main.ts:780
+#, x-machine
+msgid "Segment Active"
+msgstr "구간 사용"
+
+#: main.ts:792
+#, x-machine
+msgid "Delete Segment"
+msgstr "구간 삭제"
+
+#: main.ts:804
+#, x-machine
+msgid "Loops"
+msgstr "반복"
+
+#: main.ts:808
+#, x-machine
+msgid "Loops Tab"
+msgstr "반복 탭"
+
+#: manifest.json
+#, x-machine
+msgid "Mark several A-B segments of a video and play them one after another, each as often as you like"
+msgstr "동영상의 A-B 구간 여러 개를 표시하고 차례로 재생합니다. 구간마다 원하는 만큼 반복합니다"
+
+#: manifest.json
+#, x-machine
+msgid ""
+"Loop Chain plays the parts of a video you choose, in the order you choose: practise a dance routine or a guitar solo section by section, drill the hard lines of a lesson, or watch only the scenes you care about. In the Loops tab, Mark start and Mark end add a segment at the playing position; drag its ends on the small timeline or type the times, set how many times it plays, drag rows to reorder them, and switch a segment off without deleting it. With Play segments on, the player jumps from the end of each segment to the start of the next; Repeat all starts again from the first one, otherwise playback pauses after the last. The seek bar shows the segments, and they are saved for each video and come back when you open it again.\n"
+"→ Sidebar: Loops tab"
+msgstr ""
+"Loop Chain은 고른 동영상 부분을 고른 순서대로 재생합니다. 안무나 기타 솔로를 구간별로 연습하고, 강의의 어려운 부분을 반복하거나, 보고 싶은 장면만 볼 수 있습니다. 반복 탭에서 시작 표시와 끝 표시를 누르면 재생 위치에 구간이 추가됩니다. 작은 타임라인에서 끝을 끌거나 시간을 입력하고, 재생 횟수를 정하고, 행을 끌어 순서를 바꾸고, 삭제하지 않고 구간을 끌 수 있습니다. 구간 재생을 켜면 플레이어가 각 구간의 끝에서 다음 구간의 시작으로 건너뜁니다. 모두 반복은 첫 구간부터 다시 시작하고, 끄면 마지막 구간 뒤에 일시 정지합니다. 탐색 막대에 구간이 표시되며, 구간은 동영상마다 저장되어 다시 열면 돌아옵니다.\n"
+"→ 사이드바: 반복 탭"
+
+#: manifest.json
+#, x-machine
+msgid "playback"
+msgstr "재생"
+
+#: manifest.json
+#, x-machine
+msgid "loop"
+msgstr "반복"
+
+#: manifest.json
+#, x-machine
+msgid "practice"
+msgstr "연습"
+
+#: manifest.json
+#, x-machine
+msgid "a-b repeat"
+msgstr "A-B 반복"
+
+#: ui/tab.slint:417
+#, x-machine
+msgid "Start: click to type a time"
+msgstr "시작: 클릭하여 시간 입력"
+
+#: ui/tab.slint:429
+#, x-machine
+msgid "End: click to type a time"
+msgstr "끝: 클릭하여 시간 입력"
+
+#. how many times a segment plays ("×2").
+#: ui/tab.slint:434
+#, x-machine
+msgid "×{}"
+msgstr "×{}"
+
+#: ui/tab.slint:437
+#, x-machine
+msgid "Plays this many times: click to change"
+msgstr "재생 횟수: 클릭하여 변경"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Deactivate: skip this segment"
+msgstr "끄기: 이 구간 건너뛰기"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Activate: play this segment"
+msgstr "켜기: 이 구간 재생"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Deactivate"
+msgstr "끄기"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Activate"
+msgstr "켜기"
+
+#: ui/tab.slint:462 ui/tab.slint:470
+#, x-machine
+msgid "Delete"
+msgstr "삭제"
+
+#: ui/tab.slint:525
+#, x-machine
+msgid "Play segments"
+msgstr "구간 재생"
+
+#: ui/tab.slint:526
+#, x-machine
+msgid "Play the active segments one after another"
+msgstr "켜진 구간을 차례로 재생"
+
+#: ui/tab.slint:532
+#, x-machine
+msgid "Repeat all"
+msgstr "모두 반복"
+
+#: ui/tab.slint:533
+#, x-machine
+msgid "After the last segment, start again from the first"
+msgstr "마지막 구간 뒤에 첫 구간부터 다시 시작"
+
+#: ui/tab.slint:540
+#, x-machine
+msgid "No enabled segments"
+msgstr "켜진 구간이 없습니다"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark end"
+msgstr "끝 표시"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark start"
+msgstr "시작 표시"

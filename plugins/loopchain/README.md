@@ -26,7 +26,10 @@ Open the **Loops** tab in the sidebar.
   playhead. Drag either end of a segment to move it.
 - **The list**, one row per segment:
   - Drag a row to reorder the segments.
-  - Click a time to type a new one (`1:15.5`, `75.5` or `1:01:15`).
+  - Click a time to type a new one (`1:15.5`, `75.5` or `1:01:15`); Enter
+    keeps it, Esc drops it. For a file of an hour or more the list shows whole
+    seconds (`1:02:05`) so a row fits a narrow sidebar; the segment keeps its
+    tenths.
   - Click **×1** to set how many times the segment plays before the next
     (1 to 99).
   - The **eye** switches a segment off: it keeps its place, is skipped, and is
@@ -34,6 +37,8 @@ Open the **Loops** tab in the sidebar.
   - **✕** deletes the segment; the note on the video has **Undo**.
   - Double-click a row to play from its start; with Play segments on, the
     chain continues from there.
+  - Right-click a row for its menu: _Play This Segment_, _Segment Active_,
+    _Delete Segment_, then the tab's commands.
 - The **seek bar** shows the segments as ranges: the playing one in the accent
   colour, the others shaded.
 
@@ -44,16 +49,22 @@ you set it, also when you open another file: a file with segments then starts
 at its first one, a file without plays normally, and the first segment you
 mark there plays at once. Repeat all is remembered.
 
-The commands are in the command palette under **Loop Chain** and in the tab's
-right-click menu: *Play Segments*, *Repeat All*, *Mark Segment Start or End*,
-*Undo Delete Segment* and *Loops Tab*. They have no keys of their own (the
-player's A-B loop uses `[` `]` `{` `}` `\`); give them keys in **Keyboard
-Shortcuts** if you like.
+The tab's right-click menu has _Play Segments_, _Repeat All_ and _Mark
+Segment Start or End_; on a row it has the row's three actions first. The
+command palette lists them under **Loop Chain**, with _Undo Delete Segment_
+and _Loops Tab_; the row actions there act on the row whose menu was opened
+last and are greyed out until then. None has a key of its own (the player's
+A-B loop uses `[` `]` `{` `}` `\`); give them keys in **Keyboard Shortcuts** if
+you like.
 
 ## How the jumps work
 
 - **Segments that overlap** are allowed and play in list order: while a
   segment plays, the ends of other segments inside it are passed through.
+- **An end counts only when playback crosses it.** A jump (the plugin's own
+  or your seek) that lands on or just after an end does not count as reaching
+  it, so segments a moment apart (Mark end, then Mark start right away) each
+  play in turn.
 - **Seeking while segments play**: playback follows the segment you are in.
   Seek into another segment and the chain continues from that one (its first
   play) when you reach its end. Seek outside every segment and playback goes
@@ -61,24 +72,37 @@ Shortcuts** if you like.
   the chain continues from that segment; past the last segment end, the file
   plays to its end.
 - **Pause, speed changes and a new file** never cause a wrong jump: a jump is
-  made only if nothing changed since the plugin looked at the position. A
-  change in the last moment before an end can let that one end play through;
-  the chain picks up again at the next end.
+  made only if nothing changed since the plugin last looked at the position
+  before the end. A seek or a pause in the last moment before an end lets that
+  end play through; the chain picks up again at the next end.
+- **Editing the playing segment**: a new end counts from then on. A segment
+  switched off or deleted while it plays is played through, and the chain
+  continues at the next end playback reaches.
+- **A segment that ends at the end of the file** repeats or moves on whether
+  the plugin's timer or the end of the file comes first: when the file ends
+  first, that end counts as reached and the jump starts playback again.
 - **The player's own A-B loop** (the `[` and `]` keys) wins: while it is set,
   Loop Chain does not jump. Loop Chain never uses that loop itself, so the
   two do not interfere.
 
 The player watches the segment ends by itself and starts the plugin about
-2 seconds (of media time) before each one, so nothing runs between the jumps
-while the tab is in the background.
+2 seconds before each one (real time: at 4× speed that is 8 seconds of the
+video, at 0.25× half a second), so nothing runs between the jumps while the
+tab is in the background, and the wait before a jump stays about 2 seconds
+at any speed. A change of speed re-arms the watch at once.
 
 ## Requirements and limits
 
-- Vestra Player 0.10.0 or later.
+- Vestra Player 0.11.0 or later.
 - Files on this computer and addresses with a known length; live streams have
-  no segments. A file is recognised by its path, size and modification time:
-  a file that was changed or moved starts without segments.
-- Up to 100 segments per video; the segments of the 200 most recently used
-  videos are kept.
+  no segments. A file is recognised by its path (as the disk spells it, so
+  letter case does not matter on Windows and macOS), size and modification
+  time: a file that was changed or moved starts without segments.
+- An end is never later than the file: a segment marked or dragged to the very
+  end ends on the file's last tenth of a second, and saved segments of a file
+  that is now shorter are brought inside it.
+- Up to 100 segments per video (Mark start says so when a video has them
+  all); the segments of the 200 most recently used videos are kept. A damaged
+  entry in the saved segments costs only that video's segments.
 - Each jump is a seek: on a video with keyframes far apart a jump can take a
   moment.

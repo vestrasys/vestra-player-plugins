@@ -1,0 +1,247 @@
+# Machine translation by the plugin's author (a language model), 2026-12-20; not reviewed.
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: main.ts:294
+#, x-machine
+msgid "Segment {}"
+msgstr "区間 {}"
+
+#: main.ts:295
+#, x-machine
+msgid "Segment {} (off)"
+msgstr "区間 {}（オフ）"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: On"
+msgstr "区間を再生：オン"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: Off"
+msgstr "区間を再生：オフ"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: On"
+msgstr "すべてリピート：オン"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: Off"
+msgstr "すべてリピート：オフ"
+
+#: main.ts:613
+#, x-machine
+msgid "Open a video to mark segments"
+msgstr "区間を指定するには動画を開いてください"
+
+#: main.ts:617
+#, x-machine
+msgid "A video can have up to {} segments"
+msgstr "1 本の動画に指定できる区間は {} 個までです"
+
+#: main.ts:622
+#, x-machine
+msgid "Segment start: {}"
+msgstr "区間の開始：{}"
+
+#: main.ts:627
+#, x-machine
+msgid "A segment must be at least {} s long"
+msgstr "区間は {} 秒以上にしてください"
+
+#: main.ts:636
+#, x-machine
+msgid "Segment {} added: {} – {}"
+msgstr "区間 {} を追加：{} – {}"
+
+#: main.ts:664
+#, x-machine
+msgid "Segment {} deleted"
+msgstr "区間 {} を削除しました"
+
+#: main.ts:665
+#, x-machine
+msgid "Undo"
+msgstr "元に戻す"
+
+#: main.ts:709
+#, x-machine
+msgid "Type a time like 1:15.5"
+msgstr "1:15.5 のように時刻を入力してください"
+
+#: main.ts:723
+#, x-machine
+msgid "Type how many times the segment plays, 1 to 99"
+msgstr "区間を再生する回数を 1～99 で入力してください"
+
+#: main.ts:732
+#, x-machine
+msgid "Play Segments"
+msgstr "区間を再生"
+
+#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
+#, x-machine
+msgid "Loop Chain"
+msgstr "Loop Chain"
+
+#: main.ts:740
+#, x-machine
+msgid "Repeat All"
+msgstr "すべてリピート"
+
+#: main.ts:748
+#, x-machine
+msgid "Mark Segment Start or End"
+msgstr "区間の開始または終了を指定"
+
+#: main.ts:755
+#, x-machine
+msgid "Undo Delete Segment"
+msgstr "区間の削除を元に戻す"
+
+#: main.ts:769
+#, x-machine
+msgid "Play This Segment"
+msgstr "この区間を再生"
+
+#: main.ts:780
+#, x-machine
+msgid "Segment Active"
+msgstr "区間を有効にする"
+
+#: main.ts:792
+#, x-machine
+msgid "Delete Segment"
+msgstr "区間を削除"
+
+#: main.ts:804
+#, x-machine
+msgid "Loops"
+msgstr "ループ"
+
+#: main.ts:808
+#, x-machine
+msgid "Loops Tab"
+msgstr "ループ タブ"
+
+#: manifest.json
+#, x-machine
+msgid "Mark several A-B segments of a video and play them one after another, each as often as you like"
+msgstr "動画の A-B 区間を複数指定して順番に再生。区間ごとに好きな回数だけ繰り返せます"
+
+#: manifest.json
+#, x-machine
+msgid ""
+"Loop Chain plays the parts of a video you choose, in the order you choose: practise a dance routine or a guitar solo section by section, drill the hard lines of a lesson, or watch only the scenes you care about. In the Loops tab, Mark start and Mark end add a segment at the playing position; drag its ends on the small timeline or type the times, set how many times it plays, drag rows to reorder them, and switch a segment off without deleting it. With Play segments on, the player jumps from the end of each segment to the start of the next; Repeat all starts again from the first one, otherwise playback pauses after the last. The seek bar shows the segments, and they are saved for each video and come back when you open it again.\n"
+"→ Sidebar: Loops tab"
+msgstr ""
+"Loop Chain は、選んだ動画の部分を選んだ順番で再生します。ダンスの振り付けやギターソロを区間ごとに練習したり、レッスンの難しい部分を繰り返したり、見たい場面だけを見たりできます。ループ タブで「開始を指定」と「終了を指定」を押すと、再生位置に区間が追加されます。小さなタイムラインで端をドラッグするか時刻を入力し、再生回数を設定し、行をドラッグして並べ替え、削除せずに区間をオフにできます。「区間を再生」がオンのとき、プレーヤーは各区間の終わりから次の区間の始まりへジャンプします。「すべてリピート」で最初の区間に戻り、オフなら最後の区間のあとで一時停止します。シークバーに区間が表示され、区間は動画ごとに保存され、もう一度開くと戻ります。\n"
+"→ サイドバー：ループ タブ"
+
+#: manifest.json
+#, x-machine
+msgid "playback"
+msgstr "再生"
+
+#: manifest.json
+#, x-machine
+msgid "loop"
+msgstr "ループ"
+
+#: manifest.json
+#, x-machine
+msgid "practice"
+msgstr "練習"
+
+#: manifest.json
+#, x-machine
+msgid "a-b repeat"
+msgstr "A-B リピート"
+
+#: ui/tab.slint:417
+#, x-machine
+msgid "Start: click to type a time"
+msgstr "開始：クリックして時刻を入力"
+
+#: ui/tab.slint:429
+#, x-machine
+msgid "End: click to type a time"
+msgstr "終了：クリックして時刻を入力"
+
+#. how many times a segment plays ("×2").
+#: ui/tab.slint:434
+#, x-machine
+msgid "×{}"
+msgstr "×{}"
+
+#: ui/tab.slint:437
+#, x-machine
+msgid "Plays this many times: click to change"
+msgstr "再生回数：クリックして変更"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Deactivate: skip this segment"
+msgstr "オフ：この区間を飛ばす"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Activate: play this segment"
+msgstr "オン：この区間を再生"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Deactivate"
+msgstr "オフにする"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Activate"
+msgstr "オンにする"
+
+#: ui/tab.slint:462 ui/tab.slint:470
+#, x-machine
+msgid "Delete"
+msgstr "削除"
+
+#: ui/tab.slint:525
+#, x-machine
+msgid "Play segments"
+msgstr "区間を再生"
+
+#: ui/tab.slint:526
+#, x-machine
+msgid "Play the active segments one after another"
+msgstr "オンの区間を順番に再生"
+
+#: ui/tab.slint:532
+#, x-machine
+msgid "Repeat all"
+msgstr "すべてリピート"
+
+#: ui/tab.slint:533
+#, x-machine
+msgid "After the last segment, start again from the first"
+msgstr "最後の区間のあと、最初の区間からもう一度再生"
+
+#: ui/tab.slint:540
+#, x-machine
+msgid "No enabled segments"
+msgstr "オンの区間がありません"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark end"
+msgstr "終了を指定"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark start"
+msgstr "開始を指定"

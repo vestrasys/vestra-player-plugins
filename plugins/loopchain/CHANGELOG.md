@@ -6,5 +6,7 @@
 - **Play segments** plays the active segments in list order with the plugin's own seeks (never the player's A-B loop), each as many times as set; **Repeat all** starts again from the first, otherwise playback pauses after the last. Off at every start of the player, kept while it runs; Repeat all is remembered.
 - The seek bar shows the segments as ranges, the playing one highlighted.
 - Segments are saved per video (up to 100 per video, 200 videos) and restored when the video is opened again.
-- Commands in the command palette (category Loop Chain) and the tab's right-click menu, without default keys.
-- English.
+- An end counts only when playback crosses it, so segments a moment apart (or end to start) each play in turn; the chain goes on without limit, the wait before each jump is about 2 s of real time at any speed, and a segment ending at the end of the file repeats or moves on even when the file ends first.
+- Commands in the command palette (category Loop Chain), the tab's right-click menu, and on a row its own actions (play, active, delete); without default keys.
+- English, German, Spanish, French, Japanese, Korean and Simplified Chinese.
+- Needs Vestra Player 0.11.0.

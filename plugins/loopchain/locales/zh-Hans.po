@@ -1,0 +1,247 @@
+# Machine translation by the plugin's author (a language model), 2026-12-20; not reviewed.
+msgid ""
+msgstr ""
+"Language: zh-Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: main.ts:294
+#, x-machine
+msgid "Segment {}"
+msgstr "片段 {}"
+
+#: main.ts:295
+#, x-machine
+msgid "Segment {} (off)"
+msgstr "片段 {}（已停用）"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: On"
+msgstr "播放片段：开"
+
+#: main.ts:594
+#, x-machine
+msgid "Play Segments: Off"
+msgstr "播放片段：关"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: On"
+msgstr "全部重复：开"
+
+#: main.ts:600
+#, x-machine
+msgid "Repeat All: Off"
+msgstr "全部重复：关"
+
+#: main.ts:613
+#, x-machine
+msgid "Open a video to mark segments"
+msgstr "打开视频后才能标记片段"
+
+#: main.ts:617
+#, x-machine
+msgid "A video can have up to {} segments"
+msgstr "一个视频最多可有 {} 个片段"
+
+#: main.ts:622
+#, x-machine
+msgid "Segment start: {}"
+msgstr "片段起点：{}"
+
+#: main.ts:627
+#, x-machine
+msgid "A segment must be at least {} s long"
+msgstr "片段至少要 {} 秒"
+
+#: main.ts:636
+#, x-machine
+msgid "Segment {} added: {} – {}"
+msgstr "已添加片段 {}：{} – {}"
+
+#: main.ts:664
+#, x-machine
+msgid "Segment {} deleted"
+msgstr "已删除片段 {}"
+
+#: main.ts:665
+#, x-machine
+msgid "Undo"
+msgstr "撤销"
+
+#: main.ts:709
+#, x-machine
+msgid "Type a time like 1:15.5"
+msgstr "请输入时间，例如 1:15.5"
+
+#: main.ts:723
+#, x-machine
+msgid "Type how many times the segment plays, 1 to 99"
+msgstr "请输入片段播放次数，1 到 99"
+
+#: main.ts:732
+#, x-machine
+msgid "Play Segments"
+msgstr "播放片段"
+
+#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
+#, x-machine
+msgid "Loop Chain"
+msgstr "Loop Chain"
+
+#: main.ts:740
+#, x-machine
+msgid "Repeat All"
+msgstr "全部重复"
+
+#: main.ts:748
+#, x-machine
+msgid "Mark Segment Start or End"
+msgstr "标记片段起点或终点"
+
+#: main.ts:755
+#, x-machine
+msgid "Undo Delete Segment"
+msgstr "撤销删除片段"
+
+#: main.ts:769
+#, x-machine
+msgid "Play This Segment"
+msgstr "播放此片段"
+
+#: main.ts:780
+#, x-machine
+msgid "Segment Active"
+msgstr "启用片段"
+
+#: main.ts:792
+#, x-machine
+msgid "Delete Segment"
+msgstr "删除片段"
+
+#: main.ts:804
+#, x-machine
+msgid "Loops"
+msgstr "循环"
+
+#: main.ts:808
+#, x-machine
+msgid "Loops Tab"
+msgstr "循环标签页"
+
+#: manifest.json
+#, x-machine
+msgid "Mark several A-B segments of a video and play them one after another, each as often as you like"
+msgstr "在视频中标记多个 A-B 片段并依次播放，每段可按需重复"
+
+#: manifest.json
+#, x-machine
+msgid ""
+"Loop Chain plays the parts of a video you choose, in the order you choose: practise a dance routine or a guitar solo section by section, drill the hard lines of a lesson, or watch only the scenes you care about. In the Loops tab, Mark start and Mark end add a segment at the playing position; drag its ends on the small timeline or type the times, set how many times it plays, drag rows to reorder them, and switch a segment off without deleting it. With Play segments on, the player jumps from the end of each segment to the start of the next; Repeat all starts again from the first one, otherwise playback pauses after the last. The seek bar shows the segments, and they are saved for each video and come back when you open it again.\n"
+"→ Sidebar: Loops tab"
+msgstr ""
+"Loop Chain 按你选择的顺序播放你选择的视频片段：逐段练习舞蹈动作或吉他独奏，反复练习课程中的难点，或只看你关心的场景。在“循环”标签页中，按“标记起点”和“标记终点”即可在播放位置添加片段；可在小时间轴上拖动片段两端或输入时间，设置播放次数，拖动行来调整顺序，也可以停用片段而不删除。开启“播放片段”后，播放器会从每个片段的终点跳到下一个片段的起点；“全部重复”会回到第一个片段，否则在最后一个片段后暂停。进度条上会显示这些片段，它们按视频保存，再次打开视频时会恢复。\n"
+"→ 侧边栏：循环标签页"
+
+#: manifest.json
+#, x-machine
+msgid "playback"
+msgstr "播放"
+
+#: manifest.json
+#, x-machine
+msgid "loop"
+msgstr "循环"
+
+#: manifest.json
+#, x-machine
+msgid "practice"
+msgstr "练习"
+
+#: manifest.json
+#, x-machine
+msgid "a-b repeat"
+msgstr "A-B 重复"
+
+#: ui/tab.slint:417
+#, x-machine
+msgid "Start: click to type a time"
+msgstr "起点：点击输入时间"
+
+#: ui/tab.slint:429
+#, x-machine
+msgid "End: click to type a time"
+msgstr "终点：点击输入时间"
+
+#. how many times a segment plays ("×2").
+#: ui/tab.slint:434
+#, x-machine
+msgid "×{}"
+msgstr "×{}"
+
+#: ui/tab.slint:437
+#, x-machine
+msgid "Plays this many times: click to change"
+msgstr "播放次数：点击修改"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Deactivate: skip this segment"
+msgstr "停用：跳过此片段"
+
+#: ui/tab.slint:446
+#, x-machine
+msgid "Activate: play this segment"
+msgstr "启用：播放此片段"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Deactivate"
+msgstr "停用"
+
+#: ui/tab.slint:452
+#, x-machine
+msgid "Activate"
+msgstr "启用"
+
+#: ui/tab.slint:462 ui/tab.slint:470
+#, x-machine
+msgid "Delete"
+msgstr "删除"
+
+#: ui/tab.slint:525
+#, x-machine
+msgid "Play segments"
+msgstr "播放片段"
+
+#: ui/tab.slint:526
+#, x-machine
+msgid "Play the active segments one after another"
+msgstr "依次播放已启用的片段"
+
+#: ui/tab.slint:532
+#, x-machine
+msgid "Repeat all"
+msgstr "全部重复"
+
+#: ui/tab.slint:533
+#, x-machine
+msgid "After the last segment, start again from the first"
+msgstr "最后一个片段后，从第一个重新开始"
+
+#: ui/tab.slint:540
+#, x-machine
+msgid "No enabled segments"
+msgstr "没有已启用的片段"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark end"
+msgstr "标记终点"
+
+#: ui/tab.slint:585
+#, x-machine
+msgid "Mark start"
+msgstr "标记起点"

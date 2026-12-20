@@ -56,6 +56,8 @@ export global LoopBridge {
     // An end ("a" or "b") dragged on the mini timeline to this fraction of the file.
     callback edge-moved(int, string, float);
     callback context-menu(float, float);
+    // A right click on a row: its menu (the row's own actions and the tab's).
+    callback row-menu(int, float, float);
     callback focus-changed(bool);
     callback dragging(bool);
 }
@@ -95,7 +97,7 @@ component Toggle inherits Rectangle {
     in property <bool> checked;
     callback toggled(bool);
     horizontal-stretch: 1;
-    height: 24px;
+    height: Theme.button-primary-height;
     border-radius: Theme.radius-control;
     border-width: 1px;
     border-color: root.checked ? Theme.accent : Theme.line;
@@ -183,10 +185,15 @@ component MiniTimeline inherits Rectangle {
         height: root.height - 6px;
         background: Theme.text;
     }
-    // The handles, above the bars: an 8 px grip on each end, a short line that lights on hover and while dragged.
+    // The handles, above the bars: a grip on each end, a short line that lights on hover and while dragged. Each
+    // grip reaches 6 px outward and at most 4 px inward, never past the bar's middle, so both ends of a short bar
+    // can be taken.
     for bar in LoopBridge.bars: holder := Rectangle {
         property <float> a: root.drag-id == bar.id && !root.drag-b ? root.drag-at : bar.a;
         property <float> b: root.drag-id == bar.id && root.drag-b ? root.drag-at : bar.b;
+        property <length> ax: 6px + bar.a * (root.width - 12px);
+        property <length> bx: 6px + bar.b * (root.width - 12px);
+        property <length> mid: (self.ax + self.bx) / 2;
         x: 0px;
         y: 0px;
         width: root.width;
@@ -210,55 +217,58 @@ component MiniTimeline inherits Rectangle {
             visible: bar.enabled || end-touch.has-hover;
         }
         start-touch := TouchArea {
-            x: 6px + bar.a * (root.width - 12px) - 4px;
+            x: holder.ax - 6px;
             y: 4px;
-            width: 8px;
+            width: max(2px, min(holder.ax + 4px, holder.mid) - self.x);
             height: 26px;
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if self.pressed {
+                    // The player hears of the drag once, when it starts.
+                    if root.drag-id != bar.id || root.drag-b || root.settling { LoopBridge.dragging(true); }
                     root.settling = false;
                     root.drag-id = bar.id;
                     root.drag-b = false;
                     root.drag-at = max(0, min(bar.b - root.min-frac, (self.x + self.mouse-x - 6px) / (root.width - 12px)));
-                    LoopBridge.dragging(true);
                 }
             }
             pointer-event(event) => {
-                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag-id == bar.id && !root.settling {
+                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag-id == bar.id && !root.drag-b && !root.settling {
                     LoopBridge.dragging(false);
-                    if event.kind == PointerEventKind.up { LoopBridge.edge-moved(bar.id, "a", root.drag-at); }
-                    root.settling = true;
+                    // A cancelled pointer changes nothing.
+                    if event.kind == PointerEventKind.up { LoopBridge.edge-moved(bar.id, "a", root.drag-at); root.settling = true; }
+                    else { root.drag-id = -1; }
                 }
             }
         }
         end-touch := TouchArea {
-            x: 6px + bar.b * (root.width - 12px) - 4px;
+            x: max(holder.mid, holder.bx - 4px);
             y: 4px;
-            width: 8px;
+            width: max(2px, holder.bx + 6px - self.x);
             height: 26px;
             mouse-cursor: MouseCursor.ew-resize;
             moved => {
                 if self.pressed {
+                    if root.drag-id != bar.id || !root.drag-b || root.settling { LoopBridge.dragging(true); }
                     root.settling = false;
                     root.drag-id = bar.id;
                     root.drag-b = true;
                     root.drag-at = max(bar.a + root.min-frac, min(1, (self.x + self.mouse-x - 6px) / (root.width - 12px)));
-                    LoopBridge.dragging(true);
                 }
             }
             pointer-event(event) => {
-                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag-id == bar.id && !root.settling {
+                if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag-id == bar.id && root.drag-b && !root.settling {
                     LoopBridge.dragging(false);
-                    if event.kind == PointerEventKind.up { LoopBridge.edge-moved(bar.id, "b", root.drag-at); }
-                    root.settling = true;
+                    if event.kind == PointerEventKind.up { LoopBridge.edge-moved(bar.id, "b", root.drag-at); root.settling = true; }
+                    else { root.drag-id = -1; }
                 }
             }
         }
     }
 }
 
-// A value that turns into a field on a click: Enter keeps what was typed, leaving the field drops it.
+// A value that turns into a field on a click: Enter keeps what was typed, Esc or leaving the field drops it; either
+// way the keys go back to the video. In a narrow sidebar the value gives up room first (elided), never the buttons.
 component EditCell inherits Rectangle {
     in property <string> text;
     in property <string> tip;
@@ -266,9 +276,10 @@ component EditCell inherits Rectangle {
     in property <length> field-width: 64px;
     callback committed(string);
     private property <bool> editing;
-    min-width: root.editing ? root.field-width : measure.preferred-width + 6px;
-    preferred-width: self.min-width;
-    horizontal-stretch: 0;
+    min-width: root.editing ? root.field-width : min(measure.preferred-width + 6px, 24px);
+    preferred-width: root.editing ? root.field-width : measure.preferred-width + 6px;
+    max-width: self.preferred-width;
+    horizontal-stretch: 1;
     // Never shown: it measures the value for the cell's width.
     measure := Text {
         visible: false;
@@ -281,15 +292,17 @@ component EditCell inherits Rectangle {
         height: 100%;
         text: root.tip;
         Rectangle {
-            border-radius: 3px;
+            border-radius: Theme.radius-control;
             background: touch.has-hover ? Theme.hover-bg : transparent;
             Text {
                 x: 3px;
+                width: parent.width - 6px;
                 text: root.text;
                 color: root.dim ? Theme.text-dim : Theme.text-list;
                 font-family: Theme.font-mono;
                 font-size: Theme.font-body;
                 vertical-alignment: center;
+                overflow: elide;
             }
             touch := TouchArea {
                 mouse-cursor: MouseCursor.text;
@@ -297,25 +310,41 @@ component EditCell inherits Rectangle {
             }
         }
     }
-    if root.editing: LineEdit {
+    if root.editing: FocusScope {
         width: root.field-width;
         height: Theme.input-height;
         y: (parent.height - self.height) / 2;
-        font-size: Theme.font-body;
-        text: root.text;
-        init => {
-            self.focus();
-            self.select-all();
+        // Esc reaches here from the field: drop what was typed.
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                LoopBridge.focus-changed(false);
+                root.editing = false;
+                VestraFocus.release();
+                return accept;
+            }
+            return reject;
         }
-        accepted(typed) => {
-            // The field goes with `editing`: say that the focus went with it.
-            LoopBridge.focus-changed(false);
-            root.editing = false;
-            root.committed(typed);
-        }
-        changed has-focus => {
-            LoopBridge.focus-changed(self.has-focus);
-            if !self.has-focus { root.editing = false; }
+        LineEdit {
+            width: 100%;
+            height: 100%;
+            font-size: Theme.font-body;
+            text: root.text;
+            init => {
+                self.focus();
+                self.select-all();
+            }
+            accepted(typed) => {
+                // The field goes with `editing`: say that the focus went with it, and give the keys back to the video.
+                LoopBridge.focus-changed(false);
+                root.editing = false;
+                // Unchanged (Enter on the value as shown, which may be cut to whole seconds): nothing to keep.
+                if typed != root.text { root.committed(typed); }
+                VestraFocus.release();
+            }
+            changed has-focus => {
+                LoopBridge.focus-changed(self.has-focus);
+                if !self.has-focus { root.editing = false; }
+            }
         }
     }
 }
@@ -330,21 +359,34 @@ component SegmentItem inherits Rectangle {
     callback pressed();
     callback drag-moved(length);
     callback drag-ended();
-    height: 26px;
+    callback drag-cancelled();
+    // A press moved past the threshold: from then on it is a drag until the button is released, even back within it.
+    private property <bool> moving;
+    height: Theme.form-row-gap;
     background: root.dragging || root.entry.playing ? Theme.selected-bg : area.has-hover ? Theme.hover-bg : transparent;
     opacity: root.dragging ? 0.6 : 1;
     area := TouchArea {
         mouse-cursor: self.pressed && root.dragging ? grabbing : default;
         pointer-event(event) => {
             if event.kind == PointerEventKind.down { root.pressed(); }
-            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left { root.drag-ended(); }
-            if event.kind == PointerEventKind.cancel { root.drag-ended(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                if root.moving { root.drag-ended(); }
+                root.moving = false;
+            }
+            // A cancelled pointer moves nothing.
+            if event.kind == PointerEventKind.cancel {
+                if root.moving { root.drag-cancelled(); }
+                root.moving = false;
+            }
             if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
-                LoopBridge.context-menu((self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
+                LoopBridge.row-menu(root.entry.id, (self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
             }
         }
         moved => {
-            if self.pressed && abs(self.mouse-y - self.pressed-y) > 4px { root.drag-moved(self.mouse-y - self.pressed-y); }
+            if self.pressed && (root.moving || abs(self.mouse-y - self.pressed-y) > 4px) {
+                root.moving = true;
+                root.drag-moved(self.mouse-y - self.pressed-y);
+            }
         }
         double-clicked => {
             LoopBridge.seek-to(root.entry.id);
@@ -399,12 +441,12 @@ component SegmentItem inherits Rectangle {
         VerticalLayout {
             alignment: center;
             ToolTipArea {
-                width: 22px;
-                height: 22px;
+                width: Theme.button-height;
+                height: Theme.button-height;
                 text: root.entry.enabled ? @tr("Deactivate: skip this segment") : @tr("Activate: play this segment");
                 Button {
-                    width: 22px;
-                    height: 22px;
+                    width: Theme.button-height;
+                    height: Theme.button-height;
                     icon: root.entry.enabled ? Glyphs.eye : Glyphs.eye-off;
                     stroked: true;
                     accessible-label: root.entry.enabled ? @tr("Deactivate") : @tr("Activate");
@@ -415,12 +457,12 @@ component SegmentItem inherits Rectangle {
         VerticalLayout {
             alignment: center;
             ToolTipArea {
-                width: 22px;
-                height: 22px;
+                width: Theme.button-height;
+                height: Theme.button-height;
                 text: @tr("Delete");
                 Button {
-                    width: 22px;
-                    height: 22px;
+                    width: Theme.button-height;
+                    height: Theme.button-height;
                     icon: Icons.commands("close");
                     icon-width: Icons.box-width("close");
                     icon-height: Icons.box-height("close");
@@ -441,18 +483,31 @@ export component LoopsTab inherits Rectangle {
     // The drag of a row: from which index to which (-1: none).
     private property <int> drag-from: -1;
     private property <int> drag-to: -1;
+    // Esc during a drag: the rest of that press moves nothing.
+    private property <bool> drag-dropped;
     function drag-move(index: int, moved: length) {
+        if root.drag-dropped { return; }
+        if root.drag-from < 0 { LoopBridge.dragging(true); }
         root.drag-from = index;
-        root.drag-to = max(0, min(LoopBridge.rows.length - 1, index + round(moved / 26px)));
+        root.drag-to = max(0, min(LoopBridge.rows.length - 1, index + round(moved / Theme.form-row-gap)));
     }
-    function drag-end() {
-        if root.drag-from >= 0 && root.drag-to >= 0 && root.drag-to != root.drag-from {
-            LoopBridge.move(LoopBridge.rows[root.drag-from].id, root.drag-to);
-        }
+    function drag-reset() {
+        if root.drag-from >= 0 { LoopBridge.dragging(false); }
         root.drag-from = -1;
         root.drag-to = -1;
     }
-    // A right click on the tab outside the rows opens the same menu.
+    function drag-end() {
+        if !root.drag-dropped && root.drag-from >= 0 && root.drag-to >= 0 && root.drag-to != root.drag-from {
+            LoopBridge.move(LoopBridge.rows[root.drag-from].id, root.drag-to);
+        }
+        root.drag-reset();
+        root.drag-dropped = false;
+    }
+    function drag-cancel() {
+        root.drag-reset();
+        root.drag-dropped = false;
+    }
+    // A right click on the tab outside the rows: the tab's menu, without the row actions.
     TouchArea {
         pointer-event(event) => {
             if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
@@ -493,8 +548,8 @@ export component LoopsTab inherits Rectangle {
             key-pressed(event) => {
                 if event.text == Key.Escape {
                     if root.drag-from >= 0 {
-                        root.drag-from = -1;
-                        root.drag-to = -1;
+                        root.drag-reset();
+                        root.drag-dropped = true;
                     } else {
                         VestraFocus.release();
                     }
@@ -521,6 +576,7 @@ export component LoopsTab inherits Rectangle {
                         pressed => { list-focus.focus(); }
                         drag-moved(moved) => { root.drag-move(i, moved); }
                         drag-ended => { root.drag-end(); }
+                        drag-cancelled => { root.drag-cancel(); }
                     }
                 }
             }
