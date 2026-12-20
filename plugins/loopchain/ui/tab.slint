@@ -68,7 +68,6 @@ export global LoopBridge {
     in property <int> status-segment;
     in property <int> status-pass;
     in property <int> status-count;
-    in property <bool> status-loop;
     in property <string> status-position;
     // The point editor: a segment is being edited (its number), else a new one is drafted.
     in property <bool> editing;
@@ -122,6 +121,8 @@ export global LoopBridge {
     // A right click on a row: its menu (the row's own actions and the tab's).
     callback row-menu(int, float, float);
     callback focus-changed(bool);
+    // A field was closed without applying (Esc, or a click elsewhere): a refusal shown for it goes.
+    callback typing-cancelled();
     callback dragging(bool);
 }
 
@@ -177,6 +178,8 @@ component Line {
     min-height: 16px;
     horizontal-stretch: 1;
     ToolTipArea {
+        width: 100%;
+        height: 100%;
         text: root.tip != "" ? root.tip : label.preferred-width > root.width ? root.text : "";
         label := Text {
             width: root.width;
@@ -231,10 +234,14 @@ component Btn {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
     ToolTipArea {
+        width: 100%;
+        height: 100%;
         text: root.tip;
         keys: root.tip-keys;
         detail: root.tip-detail;
         Rectangle {
+            width: 100%;
+            height: 100%;
             border-radius: Theme.radius-control;
             background: !root.enabled ? Theme.button-disabled
                 : touch.pressed ? Theme.button-press
@@ -257,6 +264,8 @@ component Btn {
                 }
             }
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 enabled: root.enabled;
                 clicked => { root.clicked(); }
             }
@@ -281,8 +290,12 @@ component PrimaryBtn {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
     ToolTipArea {
+        width: 100%;
+        height: 100%;
         text: root.tip;
         Rectangle {
+            width: 100%;
+            height: 100%;
             border-radius: Theme.radius-control;
             background: !root.enabled ? Theme.accent-disabled : touch.pressed ? Theme.accent-press : Theme.accent;
             opacity: root.enabled && touch.has-hover ? 0.9 : 1;
@@ -304,6 +317,8 @@ component PrimaryBtn {
                 }
             }
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 enabled: root.enabled;
                 clicked => { root.clicked(); }
             }
@@ -330,10 +345,14 @@ component NudgeBtn {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.step(); } }
     ToolTipArea {
+        width: 100%;
+        height: 100%;
         text: root.tip;
         keys: root.tip-keys;
         detail: root.enabled ? @tr("hold to repeat") : "";
         Rectangle {
+            width: 100%;
+            height: 100%;
             border-radius: Theme.radius-control;
             background: !root.enabled ? Theme.button-disabled
                 : touch.pressed ? Theme.button-press
@@ -346,6 +365,8 @@ component NudgeBtn {
                 }
             }
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 enabled: root.enabled;
                 pointer-event(event) => {
                     if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
@@ -384,10 +405,14 @@ component SetBtn {
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
     ToolTipArea {
+        width: 100%;
+        height: 100%;
         text: root.tip;
         keys: root.tip-keys;
         detail: root.tip-detail;
         Rectangle {
+            width: 100%;
+            height: 100%;
             border-radius: Theme.radius-control;
             border-width: 1px;
             border-color: !root.enabled ? Theme.icon-disabled : touch.has-hover ? Theme.accent : Theme.text-dim;
@@ -405,6 +430,8 @@ component SetBtn {
                 }
             }
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 enabled: root.enabled;
                 clicked => { root.clicked(); }
             }
@@ -421,16 +448,25 @@ component EditValue {
     in property <string> tip;
     in property <string> tip-detail;
     in property <length> box: 64px;
+    // The text the field opens with (the value without its unit); by default the shown text.
+    in property <string> edit-text: root.text;
+    // Shown dim while there is no value (a point not set): the box still opens for typing.
+    in property <string> placeholder;
     in property <int> done;
     callback apply(string);
-    // Esc closed the field; the parent says where the keys go.
-    callback escaped();
+    // The field closed by Enter (applied) or Esc: the parent says where the keys go.
+    callback closed();
     private property <bool> typing;
-    changed done => { root.stop(); }
+    changed done => {
+        if root.typing {
+            root.stop();
+            root.closed();
+        }
+    }
     public function start() {
         if !root.enabled { return; }
         root.typing = true;
-        field.text = root.text;
+        field.text = root.edit-text;
         field.focus();
         field.select-all();
     }
@@ -438,29 +474,36 @@ component EditValue {
         root.typing = false;
         field.clear-focus();
     }
-    min-width: root.box;
-    preferred-width: max(root.box, label.preferred-width + 14px);
+    // Open, the field is wide enough for what is typed, beside its clear button.
+    min-width: root.typing ? max(root.box, 72px) : root.box;
+    preferred-width: max(root.typing ? 72px : root.box, label.preferred-width + 14px);
     height: Theme.input-height;
     horizontal-stretch: 0;
     Rectangle {
+        width: 100%;
+        height: 100%;
         visible: !root.typing;
         border-radius: Theme.radius-control;
         border-width: 1px;
         border-color: touch.has-hover && root.enabled ? Theme.accent : Theme.line;
         background: Theme.bg-list;
         area := ToolTipArea {
+            width: 100%;
+            height: 100%;
             text: root.tip;
             detail: root.enabled ? root.tip-detail : "";
             label := Text {
                 width: area.width;
                 height: area.height;
-                text: root.text;
-                color: root.enabled ? Theme.text : Theme.text-dim;
+                text: root.text != "" ? root.text : root.placeholder;
+                color: root.enabled && root.text != "" ? Theme.text : Theme.text-dim;
                 font-size: Theme.font-body;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 enabled: root.enabled;
                 mouse-cursor: MouseCursor.text;
                 clicked => { root.start(); }
@@ -485,7 +528,8 @@ component EditValue {
         capture-key-pressed(event) => {
             if event.text == Key.Escape {
                 root.stop();
-                root.escaped();
+                LoopBridge.typing-cancelled();
+                root.closed();
                 return accept;
             }
             return reject;
@@ -499,7 +543,11 @@ component EditValue {
             accepted(text) => { root.apply(text); }
             changed has-focus => {
                 LoopBridge.focus-changed(self.has-focus);
-                if !self.has-focus { root.typing = false; }
+                // Left by a click elsewhere: nothing applied, a refusal shown for it goes.
+                if !self.has-focus && root.typing {
+                    root.typing = false;
+                    LoopBridge.typing-cancelled();
+                }
             }
         }
     }
@@ -540,7 +588,7 @@ component PointRow {
     in property <string> clear-key;
     in property <string> back-tip;
     in property <string> forward-tip;
-    callback escaped();
+    callback closed();
     private property <bool> usable: LoopBridge.usable;
     private property <bool> has: root.value != "";
     private property <string> why: @tr("Open a video to mark segments");
@@ -558,8 +606,9 @@ component PointRow {
             tip-detail: root.usable ? @tr("at the current position") : "";
             clicked => { LoopBridge.set-point(root.point); }
         }
-        if root.has: EditValue {
+        EditValue {
             text: root.value;
+            placeholder: "–:––.–";
             enabled: root.usable;
             invalid: LoopBridge.invalid == root.point;
             done: LoopBridge.done;
@@ -567,7 +616,7 @@ component PointRow {
                 : root.letter == "A" ? @tr("Start point") : @tr("End point");
             tip-detail: @tr("click: type a time");
             apply(text) => { LoopBridge.type-point(root.point, text); }
-            escaped => { root.escaped(); }
+            closed => { root.closed(); }
         }
         if root.has: NudgeBtn {
             glyph: Glyphs.less;
@@ -603,7 +652,7 @@ component PointRow {
 
 // "Repeat [−] 3× [+]": how often the segment (being drafted or edited) plays before the next one, 1–99.
 component RepeatRow {
-    callback escaped();
+    callback closed();
     private property <int> request: LoopBridge.focus-repeat;
     // The field opens a moment after the request, once the tab has taken the focus for the edit.
     private property <bool> opening;
@@ -636,14 +685,15 @@ component RepeatRow {
         count := EditValue {
             // TRANSLATORS: the repeat count in the stepper ("3×": plays 3 times).
             text: @tr("{}×", LoopBridge.repeat);
-            box: 40px;
+            edit-text: LoopBridge.repeat;
+            box: 48px;
             enabled: LoopBridge.usable;
             invalid: LoopBridge.invalid == "repeat";
             done: LoopBridge.done;
             tip: @tr("How many times this segment plays before the next one (1 to 99)");
             tip-detail: @tr("click: type a number");
             apply(text) => { LoopBridge.type-repeat(text); }
-            escaped => { root.escaped(); }
+            closed => { root.closed(); }
         }
         NudgeBtn {
             glyph: Glyphs.plus;
@@ -664,14 +714,14 @@ component Flag {
     in property <bool> hover;
     Rectangle {
         x: root.at - 0.5px;
-        y: 14px;
+        y: 26px;
         width: 1px;
         height: 10px;
         background: Theme.accent;
     }
     Rectangle {
         x: root.at - 6px;
-        y: 2px;
+        y: 14px;
         width: 12px;
         height: 12px;
         border-radius: 3px;
@@ -715,11 +765,13 @@ component MiniTimeline {
             root.drag = "";
         }
     }
-    height: 34px;
+    // Its own line of text at the top (the zoomed range left, the pass or position right), the flags below it, the
+    // track at the bottom: no text ever lies under a flag.
+    height: 46px;
     horizontal-stretch: 1;
     Rectangle {
         x: root.inset;
-        y: 21px;
+        y: 37px;
         width: root.span;
         height: 2px;
         border-radius: 1px;
@@ -727,7 +779,7 @@ component MiniTimeline {
     }
     if LoopBridge.ticks != "": Path {
         x: root.inset;
-        y: 18px;
+        y: 34px;
         width: root.span;
         height: 8px;
         commands: LoopBridge.ticks;
@@ -741,7 +793,7 @@ component MiniTimeline {
         property <float> ba: bar.selected && root.drag == "a" ? root.drag-at : bar.a;
         property <float> bb: bar.selected && root.drag == "b" ? root.drag-at : bar.b;
         x: root.inset + self.ba * root.span;
-        y: 18px;
+        y: 34px;
         width: max(4px, (self.bb - self.ba) * root.span);
         height: 8px;
         border-radius: 2px;
@@ -764,14 +816,27 @@ component MiniTimeline {
             border-color: bar-touch.has-hover ? Theme.text-list : Theme.text-dim;
         }
         bar-touch := TouchArea {
+            width: 100%;
+            height: 100%;
             mouse-cursor: pointer;
             clicked => { LoopBridge.select(bar.id); }
         }
     }
+    // The edited segment again, on top of any segment it overlaps.
+    if LoopBridge.editing && root.a >= 0 && root.b >= 0: Rectangle {
+        x: root.inset + root.a * root.span;
+        y: 34px;
+        width: max(4px, (root.b - root.a) * root.span);
+        height: 8px;
+        border-radius: 2px;
+        border-width: 1px;
+        border-color: Theme.bg-panel;
+        background: Theme.accent-fill;
+    }
     // The draft's span between its flags, once A and B are both set.
     if LoopBridge.draft-span && root.a >= 0 && root.b >= 0: Rectangle {
         x: root.inset + root.a * root.span;
-        y: 19px;
+        y: 35px;
         width: max(2px, (root.b - root.a) * root.span);
         height: 6px;
         border-radius: 2px;
@@ -797,7 +862,7 @@ component MiniTimeline {
     }
     if LoopBridge.head >= 0: Rectangle {
         x: root.inset + LoopBridge.head * root.span - 4px;
-        y: 18px;
+        y: 34px;
         width: 8px;
         height: 8px;
         border-radius: 4px;
@@ -805,13 +870,55 @@ component MiniTimeline {
         border-width: 1px;
         border-color: Theme.bg-list;
     }
+    // The top line: the zoomed range at the left (it elides rather than meet the right part), the segment playing
+    // and its pass, or the position, at the right.
+    status-area := ToolTipArea {
+        x: root.width - self.width;
+        y: 0;
+        width: min(status.preferred-width, root.width * 0.6);
+        height: 12px;
+        text: LoopBridge.status-segment > 0 ? @tr("The segment playing, and which of its plays this is") : "";
+        status := Text {
+            width: parent.width;
+            height: parent.height;
+            // TRANSLATORS: the segment playing and its pass: "Segment 2 · 1 / 3".
+            text: LoopBridge.status-segment > 0
+                ? (LoopBridge.status-count > 1 ? @tr("Segment {} · {} / {}", LoopBridge.status-segment, LoopBridge.status-pass, LoopBridge.status-count)
+                    : @tr("Segment {}", LoopBridge.status-segment))
+                : LoopBridge.status-position;
+            color: LoopBridge.status-segment > 0 ? Theme.text : Theme.text-dim;
+            font-family: Theme.font-mono;
+            font-size: Theme.font-xs + 1px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if LoopBridge.zoomed: ToolTipArea {
+        x: 0;
+        y: 0;
+        width: max(0px, root.width - status-area.width - 8px);
+        height: 12px;
+        text: @tr("Zoomed in on the segment being edited; Done shows the whole video again");
+        Text {
+            width: parent.width;
+            height: parent.height;
+            // TRANSLATORS: the part of the video the small timeline shows while it is zoomed ("1:02.0 – 1:22.0").
+            text: @tr("{} – {}", LoopBridge.view-start, LoopBridge.view-end);
+            color: Theme.text-dim;
+            font-family: Theme.font-mono;
+            font-size: Theme.font-xs + 1px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
     // The flags of the edited segment drag its ends (A stays 0.5 s before B, as the plugin holds it).
     a-touch := TouchArea {
         enabled: LoopBridge.editing && LoopBridge.a-at >= 0;
         x: root.inset + root.a * root.span - 7px;
-        y: 0px;
+        y: 12px;
         width: 14px;
-        height: 16px;
+        height: 32px;
         mouse-cursor: LoopBridge.editing ? MouseCursor.ew-resize : default;
         moved => {
             if self.pressed {
@@ -832,9 +939,9 @@ component MiniTimeline {
     b-touch := TouchArea {
         enabled: LoopBridge.editing && LoopBridge.b-at >= 0;
         x: root.inset + root.b * root.span - 7px;
-        y: 0px;
+        y: 12px;
         width: 14px;
-        height: 16px;
+        height: 32px;
         mouse-cursor: LoopBridge.editing ? MouseCursor.ew-resize : default;
         moved => {
             if self.pressed {
@@ -850,45 +957,6 @@ component MiniTimeline {
                 if event.kind == PointerEventKind.up { LoopBridge.edge-moved("b", root.drag-at); root.settling = true; }
                 else { root.drag = ""; }
             }
-        }
-    }
-    if LoopBridge.zoomed: ToolTipArea {
-        x: 0;
-        y: 0;
-        width: root.width / 2;
-        height: 12px;
-        text: @tr("Zoomed in on the segment being edited; Done shows the whole video again");
-        Text {
-            // TRANSLATORS: the part of the video the small timeline shows while it is zoomed ("1:02.0 – 1:22.0").
-            text: @tr("{} – {}", LoopBridge.view-start, LoopBridge.view-end);
-            color: Theme.text-dim;
-            font-family: Theme.font-mono;
-            font-size: Theme.font-xs + 1px;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-    }
-    ToolTipArea {
-        x: root.width / 2;
-        y: 0;
-        width: root.width / 2;
-        height: 12px;
-        text: LoopBridge.status-segment > 0
-            ? (LoopBridge.status-loop ? @tr("The segment playing, and which of its plays this is; Repeat All starts again after the last")
-                : @tr("The segment playing, and which of its plays this is"))
-            : "";
-        Text {
-            // TRANSLATORS: the segment playing and its pass: "Segment 2 · 1 / 3"; the ∞ means Repeat All is on.
-            text: LoopBridge.status-segment > 0
-                ? (LoopBridge.status-loop ? @tr("Segment {} · {} / {} · ∞", LoopBridge.status-segment, LoopBridge.status-pass, LoopBridge.status-count)
-                    : @tr("Segment {} · {} / {}", LoopBridge.status-segment, LoopBridge.status-pass, LoopBridge.status-count))
-                : LoopBridge.status-position;
-            color: LoopBridge.status-segment > 0 ? Theme.text : Theme.text-dim;
-            font-family: Theme.font-mono;
-            font-size: Theme.font-xs + 1px;
-            horizontal-alignment: right;
-            vertical-alignment: center;
-            overflow: elide;
         }
     }
 }
@@ -908,8 +976,12 @@ component RowIcon {
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     ToolTipArea {
+        width: 100%;
+        height: 100%;
         text: root.tip;
         Rectangle {
+            width: 100%;
+            height: 100%;
             border-radius: Theme.radius-control;
             background: touch.pressed ? Theme.button-press : touch.has-hover ? Theme.button-hover : transparent;
             Path {
@@ -925,6 +997,8 @@ component RowIcon {
                 stroke-line-join: round;
             }
             touch := TouchArea {
+                width: 100%;
+                height: 100%;
                 clicked => { root.clicked(); }
                 pointer-event(event) => {
                     if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
@@ -952,11 +1026,12 @@ component SegmentItem inherits Rectangle {
     callback drag-cancelled();
     // A press moved past the threshold: from then on it is a drag until the button is released, even back within it.
     private property <bool> moving;
-    // A click edits the row only once no second click followed within the double-click time: a double click plays
-    // the row and nothing else (no editor, no zoom), with no flash of the editor in between.
+    // A click highlights the row at once; the editor follows a moment later (CLICK-SETTLE), so a double click (play)
+    // that comes within it never shows the editor: the highlight goes and the row plays. A slower double click ends
+    // the editing it opened and plays.
     private property <bool> click-waiting;
     Timer {
-        interval: 500ms;
+        interval: 250ms;
         running: root.click-waiting;
         triggered => {
             root.click-waiting = false;
@@ -967,38 +1042,43 @@ component SegmentItem inherits Rectangle {
         LoopBridge.row-menu(root.entry.id, x / 1px, y / 1px);
     }
     height: Theme.form-row-gap;
-    background: root.dragging || root.entry.selected ? Theme.selected-bg : area.has-hover ? Theme.hover-bg : transparent;
+    background: root.dragging || root.entry.selected || root.click-waiting ? Theme.selected-bg
+        : area.has-hover ? Theme.hover-bg : transparent;
     opacity: root.dragging ? 0.6 : 1;
-    ToolTipArea {
-        text: @tr("Click: edit · double-click: play · drag: reorder · right-click: menu");
-        area := TouchArea {
-            mouse-cursor: self.pressed && root.moving ? grabbing : pointer;
-            pointer-event(event) => {
-                if event.kind == PointerEventKind.down { root.pressed(); }
-                if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                    if root.moving { root.drag-ended(); } else { root.click-waiting = true; }
-                    root.moving = false;
-                }
-                // A cancelled pointer moves nothing.
-                if event.kind == PointerEventKind.cancel {
-                    if root.moving { root.drag-cancelled(); }
-                    root.moving = false;
-                }
-                if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
-                    root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                }
+    // No row-wide tooltip: it covered the rows around and the menu. The eye and ✕ have their own, and the line under
+    // the editor says what a click, a double click and a drag do.
+    area := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: self.pressed && root.moving ? grabbing : pointer;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { root.pressed(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                if root.moving { root.drag-ended(); } else { root.click-waiting = true; }
+                root.moving = false;
             }
-            moved => {
-                if self.pressed && (root.moving || abs(self.mouse-y - self.pressed-y) > 4px) {
-                    root.moving = true;
-                    root.drag-moved(self.mouse-y - self.pressed-y);
-                }
+            // A cancelled pointer moves nothing.
+            if event.kind == PointerEventKind.cancel {
+                if root.moving { root.drag-cancelled(); }
+                root.moving = false;
             }
-            double-clicked => {
-                root.click-waiting = false;
-                LoopBridge.seek-to(root.entry.id);
-                VestraFocus.release();
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
+        }
+        moved => {
+            if self.pressed && (root.moving || abs(self.mouse-y - self.pressed-y) > 4px) {
+                root.moving = true;
+                root.drag-moved(self.mouse-y - self.pressed-y);
+            }
+        }
+        double-clicked => {
+            // The second release has just armed the delayed edit again: dropped. Editing a slower double click opened
+            // (or that was open on this row) ends: a double click plays.
+            root.click-waiting = false;
+            if root.entry.selected { LoopBridge.finish(); }
+            LoopBridge.seek-to(root.entry.id);
+            VestraFocus.release();
         }
     }
     // The edited row: an accent edge at its left.
@@ -1056,11 +1136,13 @@ component SegmentItem inherits Rectangle {
         if root.entry.repeat > 1: VerticalLayout {
             alignment: center;
             ToolTipArea {
+                width: count-text.preferred-width + 10px;
+                height: 16px;
                 text: @tr("Plays {} times", root.entry.repeat);
                 detail: @tr("click: change how many times");
                 Rectangle {
-                    height: 16px;
-                    width: count-text.preferred-width + 10px;
+                    width: 100%;
+                    height: 100%;
                     border-radius: 8px;
                     background: badge-touch.has-hover ? Theme.accent : Theme.button-bg;
                     count-text := Text {
@@ -1072,6 +1154,8 @@ component SegmentItem inherits Rectangle {
                         vertical-alignment: center;
                     }
                     badge-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
                         clicked => { LoopBridge.edit-repeat-of(root.entry.id); }
                         pointer-event(event) => {
                             if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
@@ -1120,13 +1204,13 @@ export component LoopsTab inherits Rectangle {
     // Play Segments changes itself on a click; it follows the plugin's value again.
     private property <bool> on: LoopBridge.on;
     changed on => { play-switch.checked = self.on; }
-    // Editing starts from a row, a bar of the small timeline, the ×N badge or a menu, and a typed point closes its
-    // field: each time the tab takes the keys, so Esc ends the editing whatever was clicked.
+    // Editing starts from a row, a bar of the small timeline, the ×N badge or a menu: each time the tab takes the
+    // keys, so Esc ends the editing whatever was clicked (keys it does not use go on to the player).
     private property <bool> editing: LoopBridge.editing;
     changed editing => { if self.editing { tab-focus.focus(); } }
-    private property <int> applied: LoopBridge.done;
-    changed applied => { if LoopBridge.editing { tab-focus.focus(); } }
-    function field-escaped() {
+    // A field closed (Enter or Esc): while editing the tab keeps the keys (Esc ends the editing, the others go on to
+    // the player's shortcuts); else they go back to the video.
+    function field-closed() {
         if LoopBridge.editing { tab-focus.focus(); } else { VestraFocus.release(); }
     }
     function drag-move(index: int, moved: length) {
@@ -1153,6 +1237,8 @@ export component LoopsTab inherits Rectangle {
     }
     // A right click on the tab outside the rows: the tab's menu, without the row actions.
     TouchArea {
+        width: 100%;
+        height: 100%;
         pointer-event(event) => {
             if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
                 LoopBridge.context-menu((self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
@@ -1202,7 +1288,7 @@ export component LoopsTab inherits Rectangle {
                 clear-key: LoopBridge.keys.cleara;
                 back-tip: @tr("Start 0.1 s earlier");
                 forward-tip: @tr("Start 0.1 s later");
-                escaped => { root.field-escaped(); }
+                closed => { root.field-closed(); }
             }
             PointRow {
                 letter: "B";
@@ -1216,10 +1302,10 @@ export component LoopsTab inherits Rectangle {
                 clear-key: LoopBridge.keys.clearb;
                 back-tip: @tr("End 0.1 s earlier");
                 forward-tip: @tr("End 0.1 s later");
-                escaped => { root.field-escaped(); }
+                closed => { root.field-closed(); }
             }
             RepeatRow {
-                escaped => { root.field-escaped(); }
+                closed => { root.field-closed(); }
             }
             // What to do next, or why a point was refused: always one line, so nothing below moves.
             Line {
@@ -1232,6 +1318,8 @@ export component LoopsTab inherits Rectangle {
                     : LoopBridge.note == "repeat" ? @tr("Type how many times the segment plays, 1 to 99")
                     : LoopBridge.editing ? @tr("Changes apply at once. Done or Esc ends editing.")
                     : LoopBridge.full ? @tr("A video can have up to {} segments", LoopBridge.max-segments)
+                    : LoopBridge.point-a == "" && LoopBridge.point-b == "" && LoopBridge.rows.length > 0
+                        ? @tr("Click a row to edit it, double-click to play it, drag to reorder.")
                     : LoopBridge.point-a == "" && LoopBridge.point-b == "" ? @tr("Play to where a segment should start and press Set A here.")
                     : LoopBridge.point-b == "" ? @tr("Now play to where it should end and press Set B here.")
                     : @tr("Press Add segment to put it in the list.");

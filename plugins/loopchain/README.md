@@ -15,9 +15,10 @@ the list.
 **New segment** (the editor):
 
 - **Set A here** puts the start at the playing position, **Set B here** the
-  end. A point that is set shows its time instead of the button: click it to
-  type another (`1:15.5`, `75.5` or `1:01:15`), use **‹ ›** to move it
-  0.1 s (hold to repeat), or **×** to clear it. A line under the fields says what to do next,
+  end. A point not set yet also has a box to type its time in; once set, the
+  button gives way to the time: click it to type another (`1:15.5`, `75.5`
+  or `1:01:15`; a full-width colon works too), use **‹ ›** to move it 0.1 s
+  (hold to repeat), or **×** to clear it. A line under the fields says what to do next,
   or why a point was refused.
 - The rules are the Playback panel's: B set without A starts the segment at
   the beginning of the video; B must be at least 0.5 s after A; setting A at
@@ -44,9 +45,9 @@ short segments next to each other stay apart; a switched-off one as an
 outline), the position, and the draft or
 the edited segment in the accent with its flags. While you edit a segment it
 zooms in on its neighbourhood (four times the segment's length, at least 20 s;
-the times shown are at its top left). While segments play, its top right says
-which one and which of its plays: _Segment 2 · 1 / 3_, with _∞_ when Repeat
-all is on.
+the times shown are at the left of its top line, above the flags). While
+segments play, the right of that line says which one and, for a segment that
+plays more than once, which of its plays: _Segment 2 · 1 / 3_.
 
 **Play segments** (the switch) plays the active segments in list order:
 playback jumps to the start of the first one, and from the end of each segment

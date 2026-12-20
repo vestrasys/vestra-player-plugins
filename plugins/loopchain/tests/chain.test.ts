@@ -326,6 +326,9 @@ test("times: shown with tenths, typed in several forms", () => {
   assert.equal(parseTime("1:15.5"), 75.5);
   assert.equal(parseTime("1:01:15"), 3675);
   assert.equal(parseTime(" 0:07,5 "), 7.5);
+  // Typed with a Chinese or Japanese input method: full-width colon, digits and stop.
+  assert.equal(parseTime("1：15.5"), 75.5);
+  assert.equal(parseTime("１：１５．５"), 75.5);
   assert.equal(parseTime("1:75"), null);
   assert.equal(parseTime("abc"), null);
   assert.equal(parseTime(""), null);

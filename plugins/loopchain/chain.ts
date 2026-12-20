@@ -356,7 +356,8 @@ export function clock(seconds: number, whole = false): string {
 
 /** A typed time: `75`, `75.5`, `1:15`, `1:15.5`, `1:01:15`; `null` when it is not one. */
 export function parseTime(text: string): number | null {
-  const parts = text.trim().replace(",", ".").split(":");
+  // NFKC: full-width digits, colon and stop (typed with a Chinese or Japanese input method) count as ASCII ones.
+  const parts = text.normalize("NFKC").trim().replace(",", ".").split(":");
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d*)?$|^\.\d+$/.test(p)))
     return null;
   const nums = parts.map(Number);

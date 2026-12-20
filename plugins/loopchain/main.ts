@@ -164,6 +164,9 @@ const WHY = {
   keeps: "A segment being edited keeps both points",
   noA: "No start point set",
   noB: "No end point set",
+  // Kept as a reason so the palette lists Undo Delete Segment at all times (a disabled command without one is not
+  // listed), where typing "segment" finds it.
+  noUndo: "No segment deleted",
 } as const;
 
 /** Milliseconds without a nudge before held nudges are saved, drawn on the seek bar and armed. */
@@ -1191,7 +1194,12 @@ export default function activate(plugin: Plugin) {
   const whole = () => (duration() ?? 0) >= 3600;
 
   function editRepeat(typed: string) {
-    const n = Number(typed.trim().replace(/^[×x]/i, ""));
+    const n = Number(
+      typed
+        .normalize("NFKC")
+        .trim()
+        .replace(/^[×x]\s*|\s*[×x]$/gi, ""),
+    );
     // Out of range or not a whole number: refused and said next to the field, which stays open.
     if (!Number.isInteger(n) || n < 1 || n > 99) {
       invalid = "repeat";
@@ -1294,6 +1302,7 @@ export default function activate(plugin: Plugin) {
     category: "Loop Chain",
     home: "tab",
     enabled: () => !!undo && undo.key === file?.key,
+    reason: () => (!!undo && undo.key === file?.key ? null : WHY.noUndo),
     run: () => restore(),
   });
 
@@ -1475,7 +1484,6 @@ export default function activate(plugin: Plugin) {
       statusSegment: current + 1,
       statusPass: pass,
       statusCount: current >= 0 ? segments[current]!.repeat : 0,
-      statusLoop: settings.value.repeatAll,
       statusPosition:
         position !== null && current < 0 ? clock(position, long) : "",
       // The point editor.
@@ -1599,6 +1607,12 @@ export default function activate(plugin: Plugin) {
       Number(x),
       Number(y),
     );
+  });
+  on_("typingCancelled", () => {
+    if (!invalid && note !== "outside" && note !== "repeat") return;
+    invalid = "";
+    note = null;
+    plugin.update();
   });
   on_("focusChanged", (focused: boolean) =>
     panel.setInteraction({ focused: focused === true }),

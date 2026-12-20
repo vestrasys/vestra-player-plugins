@@ -599,9 +599,8 @@ test("the mini timeline: every segment, the playing one and its pass, chapters",
         panel.props["status-segment"],
         panel.props["status-pass"],
         panel.props["status-count"],
-        panel.props["status-loop"],
       ],
-      [1, 1, 3, false],
+      [1, 1, 3],
     );
     await time.play(4000);
     assert.equal(panel.props["status-pass"], 2);
@@ -1140,12 +1139,47 @@ test("a repeat count out of range is refused and said next to the field", async 
     panel.emit("type-repeat", "2.5");
     await host.settle();
     assert.equal(editor(host).note, "repeat");
+    // Esc (or a click elsewhere) closes the field: the refusal goes with it.
+    panel.emit("typing-cancelled");
+    await host.settle();
+    assert.deepEqual([editor(host).note, panel.props.invalid], ["", ""]);
     panel.emit("type-repeat", "7");
     await host.settle();
     assert.deepEqual(
       [editor(host).repeat, editor(host).note, panel.props.invalid],
       [7, "", ""],
     );
+    // The count as the field shows it, and typed with a full-width input method.
+    panel.emit("type-repeat", "４×");
+    await host.settle();
+    assert.equal(editor(host).repeat, 4);
+    await stop();
+  });
+});
+
+test("an unset point can be typed (B before A included, full-width colon too), and Undo Delete Segment is always in the palette", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    const panel = host.mounted();
+    host.setSource({ position: 100 });
+    await host.command("set-a").run();
+    // Playback is before A: Set B there is refused, but B can be typed.
+    host.setSource({ position: 20 });
+    panel.emit("type-point", "b", "1：50");
+    await host.settle();
+    assert.deepEqual([editor(host).a, editor(host).b], ["1:40.0", "1:50.0"]);
+    // Undo Delete Segment: listed with a reason while there is nothing to undo, enabled after a delete.
+    assert.equal(host.command("undo").state.enabled, false);
+    assert.ok(
+      JSON.stringify(host.command("undo").state.reason).includes(
+        "No segment deleted",
+      ),
+    );
+    await host.command("add").run();
+    await host.settle();
+    panel.emit("remove", rows(host)[0]!.id);
+    await host.settle();
+    assert.equal(host.command("undo").state.enabled, true);
     await stop();
   });
 });

@@ -6,150 +6,154 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: main.ts:362
+#: main.ts:379
 msgid "Start point (A)"
 msgstr "Point de départ (A)"
 
-#: main.ts:364
+#: main.ts:385
 msgid "End point (B)"
 msgstr "Point de fin (B)"
 
-#: main.ts:384
+#: main.ts:406 ui/tab.slint:887
 #, x-machine
 msgid "Segment {}"
 msgstr "Segment {}"
 
-#: main.ts:385
+#: main.ts:407
 #, x-machine
 msgid "Segment {} (off)"
 msgstr "Segment {} (désactivé)"
 
-#: main.ts:840
+#: main.ts:861
 #, x-machine
 msgid "Play Segments: On"
 msgstr "Lire les segments : activé"
 
-#: main.ts:840
+#: main.ts:861
 #, x-machine
 msgid "Play Segments: Off"
 msgstr "Lire les segments : désactivé"
 
-#: main.ts:846
+#: main.ts:867
 #, x-machine
 msgid "Repeat All: On"
 msgstr "Tout répéter : activé"
 
-#: main.ts:846
+#: main.ts:867
 #, x-machine
 msgid "Repeat All: Off"
 msgstr "Tout répéter : désactivé"
 
-#: main.ts:899 main.ts:1203 main.ts:1212 main.ts:1221 main.ts:1249 main.ts:1258 ui/tab.slint:546 ui/tab.slint:1227 ui/tab.slint:1309
+#: main.ts:922 main.ts:1241 main.ts:1250 main.ts:1259 main.ts:1287 main.ts:1296 ui/tab.slint:594 ui/tab.slint:1309 ui/tab.slint:1393
 #, x-machine
 msgid "Open a video to mark segments"
 msgstr "Ouvrez une vidéo pour marquer des segments"
 
-#: main.ts:972 main.ts:1227 ui/tab.slint:1234
+#: main.ts:1002 main.ts:1265 ui/tab.slint:1316
 #, x-machine
 msgid "A video can have up to {} segments"
 msgstr "Une vidéo peut avoir jusqu’à {} segments"
 
-#: main.ts:996
+#: main.ts:1026
 #, x-machine
 msgid "Segment {} added: {} – {}"
 msgstr "Segment {} ajouté : {} – {}"
 
-#: main.ts:1100
+#: main.ts:1133
 #, x-machine
 msgid "Segment {} deleted"
 msgstr "Segment {} supprimé"
 
-#: main.ts:1101
+#: main.ts:1134
 #, x-machine
 msgid "Undo"
 msgstr "Annuler"
 
-#: main.ts:1181
+#: main.ts:1219
 #, x-machine
 msgid "Play Segments"
 msgstr "Lire les segments"
 
-#: main.ts:1182 main.ts:1190 main.ts:1200 main.ts:1209 main.ts:1218 main.ts:1246 main.ts:1255 main.ts:1264 main.ts:1333 main.ts:1340 main.ts:1348 main.ts:1362 manifest.json
+#: main.ts:1220 main.ts:1228 main.ts:1238 main.ts:1247 main.ts:1256 main.ts:1284 main.ts:1293 main.ts:1302 main.ts:1372 main.ts:1379 main.ts:1387 main.ts:1401 manifest.json
 #, x-machine
 msgid "Loop Chain"
 msgstr "Loop Chain"
 
-#: main.ts:1189
+#: main.ts:1227
 #, x-machine
 msgid "Repeat All"
 msgstr "Tout répéter"
 
-#: main.ts:1199 ui/tab.slint:1199
+#: main.ts:1237 ui/tab.slint:1281
 msgid "Set Segment Start (A)"
 msgstr "Définir le début du segment (A)"
 
-#: main.ts:1208 ui/tab.slint:1213
+#: main.ts:1246 ui/tab.slint:1295
 msgid "Set Segment End (B)"
 msgstr "Définir la fin du segment (B)"
 
-#: main.ts:1217
+#: main.ts:1255
 msgid "Add Segment"
 msgstr "Ajouter le segment"
 
-#: main.ts:1221
+#: main.ts:1259
 msgid "Click Done to finish editing first"
 msgstr "Cliquez d’abord sur Terminé pour finir la modification"
 
-#: main.ts:1221 ui/tab.slint:1246
+#: main.ts:1259 ui/tab.slint:1330
 msgid "Set A and B first"
 msgstr "Définissez d’abord A et B"
 
-#: main.ts:1245 ui/tab.slint:1201
+#: main.ts:1283 ui/tab.slint:1283
 msgid "Clear Segment Start (A)"
 msgstr "Effacer le début du segment (A)"
 
-#: main.ts:1249 main.ts:1258
+#: main.ts:1287 main.ts:1296
 msgid "A segment being edited keeps both points"
 msgstr "Un segment en cours de modification garde ses deux points"
 
-#: main.ts:1249 main.ts:1258
+#: main.ts:1287 main.ts:1296
 msgid "No start point set"
 msgstr "Aucun point de départ défini"
 
-#: main.ts:1249 main.ts:1258
+#: main.ts:1287 main.ts:1296
 msgid "No end point set"
 msgstr "Aucun point de fin défini"
 
-#: main.ts:1254 ui/tab.slint:1215
+#: main.ts:1292 ui/tab.slint:1297
 msgid "Clear Segment End (B)"
 msgstr "Effacer la fin du segment (B)"
 
-#: main.ts:1263
+#: main.ts:1301
 #, x-machine
 msgid "Undo Delete Segment"
 msgstr "Annuler la suppression du segment"
 
-#: main.ts:1332
+#: main.ts:1305
+msgid "No segment deleted"
+msgstr "Aucun segment supprimé"
+
+#: main.ts:1371
 #, x-machine
 msgid "Play This Segment"
 msgstr "Lire ce segment"
 
-#: main.ts:1339
+#: main.ts:1378
 #, x-machine
 msgid "Segment Active"
 msgstr "Segment actif"
 
-#: main.ts:1347
+#: main.ts:1386
 #, x-machine
 msgid "Delete Segment"
 msgstr "Supprimer le segment"
 
-#: main.ts:1357
+#: main.ts:1396
 #, x-machine
 msgid "Loops"
 msgstr "Boucles"
 
-#: main.ts:1361
+#: main.ts:1400
 #, x-machine
 msgid "Loops Tab"
 msgstr "Onglet Boucles"
@@ -187,258 +191,245 @@ msgstr "entraînement"
 msgid "a-b repeat"
 msgstr "répétition A-B"
 
-#: ui/tab.slint:335
+#: ui/tab.slint:352
 msgid "hold to repeat"
 msgstr "maintenir pour répéter"
 
-#: ui/tab.slint:558 ui/tab.slint:597
+#: ui/tab.slint:606 ui/tab.slint:646
 msgid "at the current position"
 msgstr "à la position actuelle"
 
-#: ui/tab.slint:566 ui/tab.slint:1231
+#: ui/tab.slint:615 ui/tab.slint:1313
 msgid "Type a time inside the video, like 1:15.5"
 msgstr "Saisissez une durée dans la vidéo, comme 1:15.5"
 
-#: ui/tab.slint:567
+#: ui/tab.slint:616
 msgid "Start point"
 msgstr "Point de départ"
 
-#: ui/tab.slint:567
+#: ui/tab.slint:616
 msgid "End point"
 msgstr "Point de fin"
 
-#: ui/tab.slint:568
+#: ui/tab.slint:617
 msgid "click: type a time"
 msgstr "clic : saisir un temps"
 
 #. a short button: move this point of the segment being edited to the current position.
-#: ui/tab.slint:593
+#: ui/tab.slint:642
 msgid "Here"
 msgstr "Ici"
 
 #. the label before the repeat count stepper ("Repeat [−] 3× [+]").
-#: ui/tab.slint:623
+#: ui/tab.slint:672
 msgid "Repeat"
 msgstr "Répéter"
 
-#: ui/tab.slint:633
+#: ui/tab.slint:682
 msgid "Fewer times"
 msgstr "Moins de fois"
 
 #. the repeat count in the stepper ("3×": plays 3 times).
-#: ui/tab.slint:638
+#: ui/tab.slint:687
 msgid "{}×"
 msgstr "{}×"
 
-#: ui/tab.slint:643
+#: ui/tab.slint:693
 msgid "How many times this segment plays before the next one (1 to 99)"
 msgstr "Combien de fois ce segment est lu avant le suivant (1 à 99)"
 
-#: ui/tab.slint:644
+#: ui/tab.slint:694
 msgid "click: type a number"
 msgstr "clic : saisir un nombre"
 
-#: ui/tab.slint:651
+#: ui/tab.slint:701
 msgid "More times"
 msgstr "Plus de fois"
 
-#: ui/tab.slint:860
+#: ui/tab.slint:880
+msgid "The segment playing, and which of its plays this is"
+msgstr "Le segment en cours et le numéro de son passage"
+
+#: ui/tab.slint:886
+msgid "Segment {} · {} / {}"
+msgstr "Segment {} · {} / {}"
+
+#: ui/tab.slint:902
 msgid "Zoomed in on the segment being edited; Done shows the whole video again"
 msgstr "Zoom sur le segment en cours de modification ; Terminé réaffiche toute la vidéo"
 
 #. the part of the video the small timeline shows while it is zoomed ("1:02.0 – 1:22.0").
-#: ui/tab.slint:863 ui/tab.slint:1036
+#: ui/tab.slint:907 ui/tab.slint:1116
 msgid "{} – {}"
 msgstr "{} – {}"
 
-#: ui/tab.slint:877
-msgid "The segment playing, and which of its plays this is; Repeat All starts again after the last"
-msgstr "Le segment en cours et le numéro de son passage ; Tout répéter recommence après le dernier"
-
-#: ui/tab.slint:878
-msgid "The segment playing, and which of its plays this is"
-msgstr "Le segment en cours et le numéro de son passage"
-
-#: ui/tab.slint:883
-msgid "Segment {} · {} / {} · ∞"
-msgstr "Segment {} · {} / {} · ∞"
-
-#: ui/tab.slint:884
-msgid "Segment {} · {} / {}"
-msgstr "Segment {} · {} / {}"
-
-#: ui/tab.slint:973
-msgid "Click: edit · double-click: play · drag: reorder · right-click: menu"
-msgstr "Clic : modifier · double-clic : lire · glisser : réordonner · clic droit : menu"
-
 #. a segment's length in seconds ("5.0 s").
-#: ui/tab.slint:1047
+#: ui/tab.slint:1127
 msgid "{} s"
 msgstr "{} s"
 
-#: ui/tab.slint:1059
+#: ui/tab.slint:1139
 msgid "Plays {} times"
 msgstr "Lu {} fois"
 
-#: ui/tab.slint:1060
+#: ui/tab.slint:1140
 msgid "click: change how many times"
 msgstr "clic : changer le nombre de fois"
 
 #. how many times a segment plays ("×3").
-#: ui/tab.slint:1068
+#: ui/tab.slint:1148
 #, x-machine
 msgid "×{}"
 msgstr "×{}"
 
-#: ui/tab.slint:1089
+#: ui/tab.slint:1171
 msgid "Active: click to skip this segment"
 msgstr "Actif : cliquez pour sauter ce segment"
 
-#: ui/tab.slint:1089
+#: ui/tab.slint:1171
 msgid "Skipped: click to play this segment again"
 msgstr "Sauté : cliquez pour lire à nouveau ce segment"
 
-#: ui/tab.slint:1090
+#: ui/tab.slint:1172
 #, x-machine
 msgid "Deactivate"
 msgstr "Désactiver"
 
-#: ui/tab.slint:1090
+#: ui/tab.slint:1172
 #, x-machine
 msgid "Activate"
 msgstr "Activer"
 
-#: ui/tab.slint:1101
+#: ui/tab.slint:1183
 msgid "Delete segment"
 msgstr "Supprimer le segment"
 
-#: ui/tab.slint:1102
+#: ui/tab.slint:1184
 #, x-machine
 msgid "Delete"
 msgstr "Supprimer"
 
 #. the editor's heading while a listed segment is being edited ("Edit segment 2").
-#: ui/tab.slint:1188
+#: ui/tab.slint:1270
 msgid "Edit segment {}"
 msgstr "Modifier le segment {}"
 
 #. the editor's heading while a listed segment is being edited ("Edit segment 2").
-#: ui/tab.slint:1188
+#: ui/tab.slint:1270
 msgid "New segment"
 msgstr "Nouveau segment"
 
 #. the button that sets the segment's start point A at the current position.
-#: ui/tab.slint:1198
+#: ui/tab.slint:1280
 msgid "Set A here"
 msgstr "Placer A ici"
 
-#: ui/tab.slint:1203
+#: ui/tab.slint:1285
 msgid "Start 0.1 s earlier"
 msgstr "Début 0,1 s plus tôt"
 
-#: ui/tab.slint:1204
+#: ui/tab.slint:1286
 msgid "Start 0.1 s later"
 msgstr "Début 0,1 s plus tard"
 
 #. the button that sets the segment's end point B at the current position.
-#: ui/tab.slint:1212
+#: ui/tab.slint:1294
 msgid "Set B here"
 msgstr "Placer B ici"
 
-#: ui/tab.slint:1217
+#: ui/tab.slint:1299
 msgid "End 0.1 s earlier"
 msgstr "Fin 0,1 s plus tôt"
 
-#: ui/tab.slint:1218
+#: ui/tab.slint:1300
 msgid "End 0.1 s later"
 msgstr "Fin 0,1 s plus tard"
 
-#: ui/tab.slint:1228
+#: ui/tab.slint:1310
 msgid "B must be at least {} s after A"
 msgstr "B doit être au moins {} s après A"
 
-#: ui/tab.slint:1229
+#: ui/tab.slint:1311
 msgid "A must be at least {} s before B"
 msgstr "A doit être au moins {} s avant B"
 
-#: ui/tab.slint:1230
+#: ui/tab.slint:1312
 msgid "A was at or after B, so B was cleared"
 msgstr "A était à B ou après, B a donc été effacé"
 
-#: ui/tab.slint:1232
+#: ui/tab.slint:1314
 #, x-machine
 msgid "Type how many times the segment plays, 1 to 99"
 msgstr "Saisissez combien de fois le segment est lu, de 1 à 99"
 
-#: ui/tab.slint:1233
+#: ui/tab.slint:1315
 msgid "Changes apply at once. Done or Esc ends editing."
 msgstr "Les modifications s’appliquent aussitôt. Terminé ou Échap termine la modification."
 
-#: ui/tab.slint:1235
+#: ui/tab.slint:1318
+msgid "Click a row to edit it, double-click to play it, drag to reorder."
+msgstr "Cliquez sur une ligne pour la modifier, double-cliquez pour la lire, faites-la glisser pour réordonner."
+
+#: ui/tab.slint:1319
 msgid "Play to where a segment should start and press Set A here."
 msgstr "Lisez jusqu’au début voulu d’un segment et appuyez sur « Placer A ici »."
 
-#: ui/tab.slint:1236
+#: ui/tab.slint:1320
 msgid "Now play to where it should end and press Set B here."
 msgstr "Lisez maintenant jusqu’à la fin voulue et appuyez sur « Placer B ici »."
 
-#: ui/tab.slint:1237
+#: ui/tab.slint:1321
 msgid "Press Add segment to put it in the list."
 msgstr "Appuyez sur « Ajouter le segment » pour le placer dans la liste."
 
 #. adds the drafted A-B segment to the list.
-#: ui/tab.slint:1243
+#: ui/tab.slint:1327
 msgid "Add segment"
 msgstr "Ajouter le segment"
 
-#: ui/tab.slint:1246
+#: ui/tab.slint:1330
 msgid "Add this segment to the end of the list"
 msgstr "Ajouter ce segment à la fin de la liste"
 
 #. ends editing a listed segment; the editor drafts a new one again.
-#: ui/tab.slint:1251
+#: ui/tab.slint:1335
 msgid "Done"
 msgstr "Terminé"
 
-#: ui/tab.slint:1252
+#: ui/tab.slint:1336
 msgid "Stop editing this segment (Esc)"
 msgstr "Arrêter de modifier ce segment (Échap)"
 
-#: ui/tab.slint:1258
+#: ui/tab.slint:1342
 msgid "Segments"
 msgstr "Segments"
 
-#: ui/tab.slint:1263 ui/tab.slint:1279
+#: ui/tab.slint:1347 ui/tab.slint:1363
 #, x-machine
 msgid "Play the active segments one after another"
 msgstr "Lire les segments actifs l’un après l’autre"
 
 #. the switch that plays the segments in order.
-#: ui/tab.slint:1277
+#: ui/tab.slint:1361
 #, x-machine
 msgid "Play segments"
 msgstr "Lire les segments"
 
 #. after the last segment, start again from the first.
-#: ui/tab.slint:1283
+#: ui/tab.slint:1367
 #, x-machine
 msgid "Repeat all"
 msgstr "Tout répéter"
 
-#: ui/tab.slint:1291
+#: ui/tab.slint:1375
 msgid "Play segments is on: add a segment and it plays at once"
 msgstr "Lire les segments est activé : ajoutez un segment et il sera lu aussitôt"
 
-#: ui/tab.slint:1292
+#: ui/tab.slint:1376
 msgid "No active segments: click an eye to play one"
 msgstr "Aucun segment actif : cliquez sur un œil pour en lire un"
 
-#: ui/tab.slint:1308
+#: ui/tab.slint:1392
 msgid "No segments yet. Play to where a segment should start and press Set A here."
 msgstr "Aucun segment pour l’instant. Lisez jusqu’au début voulu d’un segment et appuyez sur « Placer A ici »."
 
-#. shown next to "Set A here" while the point has no time yet.
-
-#. after the repeat count: "Play this segment [−] 3 [+] times".
-
-#. after the repeat count: "Play this segment [−] 3 [+] times".
