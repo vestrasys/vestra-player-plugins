@@ -4,103 +4,103 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: main.ts:294
+#: main.ts:300
 msgid "Segment {}"
 msgstr ""
 
-#: main.ts:295
+#: main.ts:301
 msgid "Segment {} (off)"
 msgstr ""
 
-#: main.ts:594
+#: main.ts:654
 msgid "Play Segments: On"
 msgstr ""
 
-#: main.ts:594
+#: main.ts:654
 msgid "Play Segments: Off"
 msgstr ""
 
-#: main.ts:600
+#: main.ts:660
 msgid "Repeat All: On"
 msgstr ""
 
-#: main.ts:600
+#: main.ts:660
 msgid "Repeat All: Off"
 msgstr ""
 
-#: main.ts:613
+#: main.ts:673
 msgid "Open a video to mark segments"
 msgstr ""
 
-#: main.ts:617
+#: main.ts:677
 msgid "A video can have up to {} segments"
 msgstr ""
 
-#: main.ts:622
+#: main.ts:682
 msgid "Segment start: {}"
 msgstr ""
 
-#: main.ts:627
+#: main.ts:687
 msgid "A segment must be at least {} s long"
 msgstr ""
 
-#: main.ts:636
+#: main.ts:696
 msgid "Segment {} added: {} – {}"
 msgstr ""
 
-#: main.ts:664
+#: main.ts:725
 msgid "Segment {} deleted"
 msgstr ""
 
-#: main.ts:665
+#: main.ts:726
 msgid "Undo"
 msgstr ""
 
-#: main.ts:709
+#: main.ts:770
 msgid "Type a time like 1:15.5"
 msgstr ""
 
-#: main.ts:723
+#: main.ts:784
 msgid "Type how many times the segment plays, 1 to 99"
 msgstr ""
 
-#: main.ts:732
+#: main.ts:793
 msgid "Play Segments"
 msgstr ""
 
-#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
+#: main.ts:794 main.ts:802 main.ts:810 main.ts:817 main.ts:849 main.ts:856 main.ts:864 main.ts:878 manifest.json
 msgid "Loop Chain"
 msgstr ""
 
-#: main.ts:740
+#: main.ts:801
 msgid "Repeat All"
 msgstr ""
 
-#: main.ts:748
+#: main.ts:809
 msgid "Mark Segment Start or End"
 msgstr ""
 
-#: main.ts:755
+#: main.ts:816
 msgid "Undo Delete Segment"
 msgstr ""
 
-#: main.ts:769
+#: main.ts:848
 msgid "Play This Segment"
 msgstr ""
 
-#: main.ts:780
+#: main.ts:855
 msgid "Segment Active"
 msgstr ""
 
-#: main.ts:792
+#: main.ts:863
 msgid "Delete Segment"
 msgstr ""
 
-#: main.ts:804
+#: main.ts:873
 msgid "Loops"
 msgstr ""
 
-#: main.ts:808
+#: main.ts:877
 msgid "Loops Tab"
 msgstr ""
 

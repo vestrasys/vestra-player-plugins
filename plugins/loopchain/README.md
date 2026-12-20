@@ -52,8 +52,10 @@ mark there plays at once. Repeat all is remembered.
 The tab's right-click menu has _Play Segments_, _Repeat All_ and _Mark
 Segment Start or End_; on a row it has the row's three actions first. The
 command palette lists them under **Loop Chain**, with _Undo Delete Segment_
-and _Loops Tab_; the row actions there act on the row whose menu was opened
-last and are greyed out until then. None has a key of its own (the player's
+and _Loops Tab_. The row actions exist only while a row's menu is open for
+that row: they go once one of them ran, another menu opens, the list changes
+or another file opens, so the palette never shows them for a row you did not
+pick. None has a key of its own (the player's
 A-B loop uses `[` `]` `{` `}` `\`); give them keys in **Keyboard Shortcuts** if
 you like.
 
@@ -80,7 +82,9 @@ you like.
   continues at the next end playback reaches.
 - **A segment that ends at the end of the file** repeats or moves on whether
   the plugin's timer or the end of the file comes first: when the file ends
-  first, that end counts as reached and the jump starts playback again.
+  first, that end counts as reached and the jump starts playback again. A seek
+  of yours to the end of the file is not playback reaching it, and does not
+  jump.
 - **The player's own A-B loop** (the `[` and `]` keys) wins: while it is set,
   Loop Chain does not jump. Loop Chain never uses that loop itself, so the
   two do not interfere.
@@ -100,7 +104,10 @@ at any speed. A change of speed re-arms the watch at once.
   time: a file that was changed or moved starts without segments.
 - An end is never later than the file: a segment marked or dragged to the very
   end ends on the file's last tenth of a second, and saved segments of a file
-  that is now shorter are brought inside it.
+  that is now shorter are brought inside it. For an address, whose reported
+  length can change from one opening to the next, the saved times stay as
+  they are; the seek bar and the jumps hold them inside the length reported
+  now.
 - Up to 100 segments per video (Mark start says so when a video has them
   all); the segments of the 200 most recently used videos are kept. A damaged
   entry in the saved segments costs only that video's segments.

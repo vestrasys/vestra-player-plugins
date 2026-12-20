@@ -8,6 +8,7 @@ import type {
   Plugin,
   PlayerState,
   PluginError,
+  Scope,
   StateStream,
   TriggerEvent,
 } from "@vestra-player/sdk";
@@ -76,6 +77,8 @@ interface Kept {
 export const timing = {
   sleep: (ms: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  /** Milliseconds, for how much playback can have moved on its own since a look. */
+  now: () => performance.now(),
 };
 
 /** A local path from the player's source, or `null` (a URL, a stream, nothing). */
@@ -191,8 +194,6 @@ export default function activate(plugin: Plugin) {
   let feed: StateStream | null = null;
   /** The segment the seek bar shows as playing, as drawn last. */
   let drawnLit: number | null | undefined;
-  /** The row whose menu was opened last (the row commands act on it). */
-  let menuRow: number | null = null;
   /** Counts the user's starts and stops of the chain: only the latest one seeks. */
   let intent = 0;
   let stopped = false;
@@ -241,9 +242,14 @@ export default function activate(plugin: Plugin) {
     if (now.sourceId !== state.sourceId) return false;
     file = key ? { sourceId: state.sourceId, key } : null;
     const read = key ? readSegments(saved.files[key]?.segments) : [];
-    // Held inside this file: a stored end past it (rounded up once, or a shorter file now) is brought back and saved.
-    segments = fit(read, now.duration);
-    if (segments !== read) save();
+    // A file on this computer: a stored end past it (rounded up once, or a shorter file now) is brought back and
+    // saved; its key has its size and time, so the length is the file's. An address: the length the player reports
+    // may change from one opening to the next, so its segments are kept as they are, and only the seek bar, the
+    // mini timeline and the jumps hold them inside the length reported now.
+    if (localPath(now.source)) {
+      segments = fit(read, now.duration);
+      if (segments !== read) save();
+    } else segments = read;
     return true;
   }
 
@@ -362,6 +368,13 @@ export default function activate(plugin: Plugin) {
     state.position !== null &&
     state.can.seek;
 
+  /** A fresh state, or `null` when the plugin is stopping (the wait ends quietly then). */
+  const look = () =>
+    player.refresh().catch((error: unknown) => {
+      if (!stopped) log("refresh", error);
+      return null;
+    });
+
   /** Sleep `ms`, or less when poked. */
   const pause = (ms: number) =>
     Promise.race([timing.sleep(Math.max(5, ms)), nudged]);
@@ -370,6 +383,19 @@ export default function activate(plugin: Plugin) {
   let runner = 0;
   /** Waits for an end running now. */
   let following = 0;
+  /**
+   * The end the running wait is timed for, and its last look: where playback
+   * was, at what speed and when. The end of the file counts for that end only
+   * when playback can have got there on its own since.
+   */
+  let approach: {
+    me: number;
+    b: number;
+    at: number;
+    rate: number;
+    when: number;
+    sourceId: number;
+  } | null = null;
 
   /**
    * Wait until playback crosses the next watched end ahead of `from` and
@@ -394,8 +420,8 @@ export default function activate(plugin: Plugin) {
   ): Promise<{ b: number; base: PlayerState } | null> {
     let b = upcoming(segments, chain, from)?.b;
     for (let first = true; b !== undefined; first = false) {
-      const now = await player.refresh();
-      if (me !== runner || !usable(now)) return null;
+      const now = await look();
+      if (!now || me !== runner || !usable(now)) return null;
       let at = now.position!;
       if (first && landed && (at < from - 0.05 || at >= b)) at = from;
       if (at < b - 0.01 * now.rate) {
@@ -403,6 +429,15 @@ export default function activate(plugin: Plugin) {
         b = upcoming(segments, chain, at)?.b;
         if (b === undefined || b - at > leadAt(now.rate) + 0.25 * now.rate)
           return null;
+        // What the end of the file may stand for while this wait runs (endOfFile).
+        approach = {
+          me,
+          b,
+          at,
+          rate: now.rate,
+          when: timing.now(),
+          sourceId: now.sourceId,
+        };
         await pause(((b - at) / now.rate) * 1000);
         continue;
       }
@@ -434,6 +469,9 @@ export default function activate(plugin: Plugin) {
    * as soon as the switch, the file, a pause, a newer wait or the distance
    * says so.
    */
+  // A long run of jumps (a short segment repeated) is not stopped as idle: the player has no notion of a handler
+  // that is still running, but every request of the plugin starts its idle time again (the supervisor's `touch`),
+  // and this loop reads the state at least every LEAD + 0.25 s of real time, far under the 30 s idle line.
   async function follow(from: number, base: PlayerState, landed: boolean) {
     const me = ++runner;
     following++;
@@ -441,6 +479,7 @@ export default function activate(plugin: Plugin) {
       await jumps(me, from, base, landed);
     } finally {
       following--;
+      if (approach?.me === me) approach = null;
     }
   }
 
@@ -469,8 +508,9 @@ export default function activate(plugin: Plugin) {
         // The user paused, moved the playhead, changed the speed or opened something just before the end: their
         // action wins, and from where playback is now only an end it crosses from here counts. A change of speed
         // alone, found just after the end, left playback crossing it on its own: that end is still the one.
-        base = await player.refresh();
-        if (me !== runner || !usable(base)) return;
+        const again = await look();
+        if (!again || me !== runner || !usable(again)) return;
+        base = again;
         const crossed =
           base.rate !== found.base.rate &&
           base.position! >= found.b - 0.05 * base.rate &&
@@ -482,8 +522,9 @@ export default function activate(plugin: Plugin) {
       chain = step.chain;
       changed();
       if (step.kind !== "seek" || me !== runner) return;
-      base = await player.refresh();
-      if (me !== runner || !usable(base)) return;
+      const after = await look();
+      if (!after || me !== runner || !usable(after)) return;
+      base = after;
       from = step.to;
       landed = true;
     }
@@ -492,7 +533,10 @@ export default function activate(plugin: Plugin) {
   /**
    * The file ended before the plugin's timer while a segment ending at its
    * very end was ahead: the player's end won the race, and that end counts
-   * as reached. A seek after the end plays on.
+   * as reached. A seek after the end plays on. Only playback that ran into
+   * the end counts, as for any end: a wait must have been timed for that
+   * end, and the time since its last look must cover the way to the end of
+   * the file (a seek of the user to the end does not).
    */
   async function endOfFile(event: TriggerEvent) {
     await ready;
@@ -506,13 +550,18 @@ export default function activate(plugin: Plugin) {
       !state.can.seek
     )
       return;
-    const target = atFileEnd(
-      segments,
-      chain,
-      state.duration,
-      tailAt(state.rate),
-    );
-    if (!target) return;
+    const near = tailAt(state.rate);
+    const target = atFileEnd(segments, chain, state.duration, near);
+    const way = approach;
+    if (
+      !target ||
+      !way ||
+      way.sourceId !== state.sourceId ||
+      way.b !== target.b
+    )
+      return;
+    const ran = ((timing.now() - way.when) / 1000) * way.rate;
+    if (state.duration - way.at > ran + near) return;
     const step = reach(segments, chain, target, settings.value.repeatAll);
     if (step.kind === "none") return;
     if (step.kind === "seek") {
@@ -523,8 +572,12 @@ export default function activate(plugin: Plugin) {
           log("jump", error);
         return;
       }
+    } else {
+      // A pause: the file has stopped at its end already, if it still has (the timer may have started the next
+      // pass meanwhile).
+      const now = await look();
+      if (!now || !here(now) || now.phase !== "ended") return;
     }
-    // A pause: the file has stopped at its end already.
     chain = step.chain;
     changed();
   }
@@ -541,8 +594,15 @@ export default function activate(plugin: Plugin) {
     if (!first) return;
     // A jump of the chain may land in between and make this seek stale: the user's start wins, so try again.
     for (let attempt = 0; attempt < 3; attempt++) {
-      const now = await player.refresh();
-      if (mine !== intent || !on || stopped || !here(now) || !now.can.seek)
+      const now = await look();
+      if (
+        !now ||
+        mine !== intent ||
+        !on ||
+        stopped ||
+        !here(now) ||
+        !now.can.seek
+      )
         return;
       try {
         await player.seek(first.to, { ifCurrent: now });
@@ -556,8 +616,8 @@ export default function activate(plugin: Plugin) {
       // awaited: the command or the click that started the chain is done.
       poke();
       if (following) return;
-      const landed = await player.refresh();
-      if (mine === intent && !following && usable(landed))
+      const landed = await look();
+      if (landed && mine === intent && !following && usable(landed))
         void follow(first.to, landed, true);
       return;
     }
@@ -567,7 +627,7 @@ export default function activate(plugin: Plugin) {
   player.on("source.ready", async ({ state }) => {
     await ready;
     intent++;
-    menuRow = null;
+    dropRow();
     pending = null;
     chain = { ...IDLE };
     poke();
@@ -645,6 +705,7 @@ export default function activate(plugin: Plugin) {
 
   /** A segment of the file playing, changed by the tab. */
   function edit(next: Segment[]) {
+    dropRow();
     segments = next;
     save();
     changed();
@@ -759,45 +820,53 @@ export default function activate(plugin: Plugin) {
     run: () => restore(),
   });
 
-  // The row menu's own items: they act on the row right-clicked last, and can run only while it is there.
-  const row = () =>
-    menuRow === null || !here()
-      ? undefined
-      : segments.find((s) => s.id === menuRow);
-  const rowPlay = plugin.commands.add({
-    id: "row-play",
-    title: "Play This Segment",
-    category: "Loop Chain",
-    home: "tab",
-    enabled: () => !!row(),
-    run: () => {
+  /**
+   * The row menu's own items, made for one row when its menu opens and gone
+   * when one of them ran, another menu opens, the list changes or another
+   * file opens: in the palette they never point at a row that is not the one
+   * right-clicked, and they need no disabled state.
+   */
+  let rowScope: Scope | null = null;
+  function dropRow() {
+    const scope = rowScope;
+    rowScope = null;
+    if (scope) void scope.dispose();
+  }
+  function rowCommands(id: number): (Command | null)[] {
+    dropRow();
+    const scope = plugin.scope();
+    rowScope = scope;
+    const row = () => (here() ? segments.find((s) => s.id === id) : undefined);
+    const once = (run: (s: Segment) => unknown) => () => {
       const s = row();
-      if (s) return seekTo(s.id);
-    },
-  });
-  const rowActive = plugin.commands.add({
-    id: "row-active",
-    title: "Segment Active",
-    category: "Loop Chain",
-    home: "tab",
-    enabled: () => !!row(),
-    checked: () => row()?.enabled ?? false,
-    run: () => {
-      const s = row();
-      if (s) setActive(s.id, !s.enabled);
-    },
-  });
-  const rowDelete = plugin.commands.add({
-    id: "row-delete",
-    title: "Delete Segment",
-    category: "Loop Chain",
-    home: "tab",
-    enabled: () => !!row(),
-    run: () => {
-      const s = row();
-      if (s) remove(s.id);
-    },
-  });
+      dropRow();
+      if (s) return run(s);
+    };
+    return [
+      scope.commands.add({
+        id: "row-play",
+        title: "Play This Segment",
+        category: "Loop Chain",
+        home: "tab",
+        run: once((s) => seekTo(s.id)),
+      }),
+      scope.commands.add({
+        id: "row-active",
+        title: "Segment Active",
+        category: "Loop Chain",
+        home: "tab",
+        checked: () => row()?.enabled ?? false,
+        run: once((s) => setActive(s.id, !s.enabled)),
+      }),
+      scope.commands.add({
+        id: "row-delete",
+        title: "Delete Segment",
+        category: "Loop Chain",
+        home: "tab",
+        run: once((s) => remove(s.id)),
+      }),
+    ];
+  }
 
   // ------------------------------------------------------------------ the tab
   const panel = plugin.panels.mount("sidebar", "ui/tab.slint", {
@@ -925,25 +994,14 @@ export default function activate(plugin: Plugin) {
   });
   // A row: its own actions, then the tab's. Elsewhere in the tab: the tab's.
   on_("rowMenu", (id: number, x: number, y: number) => {
-    menuRow = Number(id);
-    plugin.update();
     menu(
-      [
-        rowPlay,
-        rowActive,
-        rowDelete,
-        null,
-        toggle,
-        repeatAll,
-        null,
-        markCommand,
-      ],
+      [...rowCommands(Number(id)), null, toggle, repeatAll, null, markCommand],
       Number(x),
       Number(y),
     );
   });
   on_("contextMenu", (x: number, y: number) => {
-    menuRow = null;
+    dropRow();
     menu([toggle, repeatAll, null, markCommand], Number(x), Number(y));
   });
   on_("focusChanged", (focused: boolean) =>

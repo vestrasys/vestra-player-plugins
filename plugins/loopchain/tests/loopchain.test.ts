@@ -11,6 +11,7 @@ import { LEAD, MAX_SEGMENTS, TAIL } from "../chain.ts";
 
 const directory = new URL("..", import.meta.url);
 const realSleep = timing.sleep;
+const realNow = timing.now;
 
 async function withFiles(
   run: (paths: { a: string; b: string; data: string }) => Promise<void>,
@@ -26,6 +27,7 @@ async function withFiles(
     await run({ a, b, data });
   } finally {
     timing.sleep = realSleep;
+    timing.now = realNow;
     await rm(folder, { recursive: true, force: true });
   }
 }
@@ -56,9 +58,7 @@ const ranges = (host: TestHost) =>
   host.timeline.rangeLayers.get("zysilm.loopchain") ?? [];
 
 /** The ends trigger's condition: its ranges as `[start, end]` pairs, its lead and parts; null while it waits on nothing. */
-function armed(
-  host: TestHost,
-): {
+function armed(host: TestHost): {
   ranges: number[][];
   lead: number;
   parts: Record<string, unknown>[];
@@ -85,6 +85,7 @@ function clock(host: TestHost) {
   let now = 0;
   let waiting: { at: number; resolve: () => void }[] = [];
   const jumps: { at: number; to: number }[] = [];
+  timing.now = () => now;
   timing.sleep = (ms) =>
     new Promise<void>((resolve) => waiting.push({ at: now + ms, resolve }));
   /** Milliseconds until the playhead reaches a boundary of the trigger's ranges. */
@@ -242,16 +243,7 @@ test("at start: Play Segments is off, the Loops tab is mounted, nothing is armed
     // No default keys: the built-in A-B loop owns [ ] { } \.
     assert.deepEqual(host.conflicts, []);
     // In the palette under "Loop Chain", outside the main menu, without default keys.
-    for (const id of [
-      "toggle",
-      "repeat-all",
-      "mark",
-      "undo",
-      "tab",
-      "row-play",
-      "row-active",
-      "row-delete",
-    ]) {
+    for (const id of ["toggle", "repeat-all", "mark", "undo", "tab"]) {
       const command = host.command(id);
       assert.deepEqual(command.declaration.bindings ?? [], [], id);
       assert.deepEqual(command.display.path, [], id);
@@ -619,6 +611,104 @@ test("a segment that ends at the end of the file repeats whether the plugin's ti
   });
 });
 
+test("a seek of the user to the end of the file does not count as reaching the end of a segment there", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 20);
+    await markSegment(host, 290, 300);
+    host.mounted().emit("edit-repeat", rows(host)[1]!.id, "2");
+    await host.settle(20);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(2000);
+    // At 12 the user drags to the end of the file.
+    host.setSource({
+      phase: "ended",
+      position: 300,
+      terminalReason: "natural",
+    });
+    await time.play(1000);
+    assert.deepEqual(to(time.jumps), [10]);
+    // Within a segment's last stretch too: a jump from 298 to the end is further than playback ran.
+    host.mounted().emit("seek-to", rows(host)[1]!.id);
+    await time.play(8000);
+    host.setSource({
+      phase: "ended",
+      position: 300,
+      terminalReason: "natural",
+    });
+    await time.play(1000);
+    assert.deepEqual(to(time.jumps), [10, 290]);
+    await stop();
+  });
+});
+
+test("the end of the file after the timer already started the next pass changes nothing", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 290, 300);
+    host.mounted().emit("edit-repeat", rows(host)[0]!.id, "2");
+    await host.settle(20);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(10_000);
+    // The timer seeked back for the second pass; a late "ended" of the first pass arrives.
+    assert.deepEqual(to(time.jumps), [290, 290]);
+    host.setSource({
+      phase: "ended",
+      position: 300,
+      terminalReason: "natural",
+    });
+    host.setSource({ phase: "ready", position: 290.1, paused: false });
+    await time.play(100);
+    // Still playing the second pass: shown as playing, not done.
+    assert.equal(host.source.paused, false);
+    assert.deepEqual(
+      ranges(host).map((r) => r.style),
+      ["selection"],
+    );
+    await stop();
+  });
+});
+
+test("the plugin stopped while it waits for an end: the wait ends quietly", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 20);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(9000);
+    assert.equal(time.waiting, 1);
+    const stopping = stop();
+    await time.play(2000);
+    await stopping;
+    assert.deepEqual(host.loggedErrors, []);
+  });
+});
+
+test("an address keeps its saved segments past the length reported now; the seek bar holds them inside it", async () => {
+  await withFiles(async ({ data }) => {
+    const url = "https://example.com/talk.mp4";
+    const key = createHash("sha256").update(`url|${url}`).digest("hex");
+    const stored = [{ id: 1, a: 10, b: 300, repeat: 1, enabled: true }];
+    await writeFile(
+      join(data, "segments.json"),
+      JSON.stringify({ files: { [key]: { used: 1, segments: stored } } }),
+    );
+    const { host, stop } = await started(url, { data, duration: 299.5 });
+    await until(host, () => rows(host).length === 1);
+    assert.deepEqual(
+      ranges(host).map((r) => [r.start, r.end]),
+      [[10, 299.5]],
+    );
+    await stop();
+    const saved = JSON.parse(
+      await readFile(join(data, "segments.json"), "utf8"),
+    );
+    assert.deepEqual(saved.files[key].segments, stored);
+  });
+});
+
 test("Repeat All goes back to the first segment", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
@@ -902,40 +992,52 @@ test("the tab edits: typed times, a dragged end, reorder, and a double click tha
   });
 });
 
-test("the menus: a row's own actions and the tab's commands; elsewhere in the tab only the tab's", async () => {
+test("the menus: a row's own actions and the tab's commands; the row actions exist only for the row right-clicked", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 10, 20);
     await markSegment(host, 30, 40);
     const panel = host.mounted();
-    // Without a row menu opened, the row commands cannot run (also not from the palette).
-    assert.equal(host.command("row-delete").state.enabled, false);
+    const rowIds = ["row-play", "row-active", "row-delete"];
+    const present = () => rowIds.filter((id) => host.commands.has(id));
+    // No row menu opened: nothing in the palette points at a row.
+    assert.deepEqual(present(), []);
     panel.emit("row-menu", rows(host)[1]!.id, 40, 60);
     await host.settle();
     assert.deepEqual(host.menus.at(-1), {
-      items: [
-        "row-play",
-        "row-active",
-        "row-delete",
-        null,
-        "toggle",
-        "repeat-all",
-        null,
-        "mark",
-      ],
+      items: [...rowIds, null, "toggle", "repeat-all", null, "mark"],
       x: 40,
       y: 60,
     });
+    assert.deepEqual(present(), rowIds);
+    for (const id of rowIds)
+      assert.equal(host.command(id).display.category, "Loop Chain");
     assert.equal(host.command("row-active").state.checked, true);
+    // An action ran: the row actions go.
     await host.command("row-active").run();
+    await host.settle();
     assert.equal(rows(host)[1]!.enabled, false);
+    assert.deepEqual(present(), []);
+    panel.emit("row-menu", rows(host)[1]!.id, 40, 60);
+    await host.settle();
     await host.command("row-play").run();
     await until(host, () => host.seeks.length === 1);
     assert.equal(host.seeks[0]!.seconds, 30);
+    assert.deepEqual(present(), []);
+    panel.emit("row-menu", rows(host)[1]!.id, 40, 60);
+    await host.settle();
     await host.command("row-delete").run();
     await until(host, () => rows(host).length === 1);
     assert.equal(host.osd.at(-1), "Segment 2 deleted");
-    assert.equal(host.command("row-delete").state.enabled, false);
+    assert.deepEqual(present(), []);
+    // Gone also when the list changes, when the empty area's menu opens, and when another file opens.
+    panel.emit("row-menu", rows(host)[0]!.id, 40, 60);
+    await host.settle();
+    panel.emit("edit-repeat", rows(host)[0]!.id, "3");
+    await host.settle();
+    assert.deepEqual(present(), []);
+    panel.emit("row-menu", rows(host)[0]!.id, 40, 60);
+    await host.settle();
     panel.emit("context-menu", 5, 6);
     await host.settle();
     assert.deepEqual(host.menus.at(-1), {
@@ -943,6 +1045,11 @@ test("the menus: a row's own actions and the tab's commands; elsewhere in the ta
       x: 5,
       y: 6,
     });
+    assert.deepEqual(present(), []);
+    panel.emit("row-menu", rows(host)[0]!.id, 40, 60);
+    await host.settle();
+    open(host, a, { paused: true });
+    await until(host, () => present().length === 0);
     await stop();
   });
 });

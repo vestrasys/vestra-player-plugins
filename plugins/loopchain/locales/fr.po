@@ -6,127 +6,127 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: main.ts:294
+#: main.ts:300
 #, x-machine
 msgid "Segment {}"
 msgstr "Segment {}"
 
-#: main.ts:295
+#: main.ts:301
 #, x-machine
 msgid "Segment {} (off)"
 msgstr "Segment {} (désactivé)"
 
-#: main.ts:594
+#: main.ts:654
 #, x-machine
 msgid "Play Segments: On"
 msgstr "Lire les segments : activé"
 
-#: main.ts:594
+#: main.ts:654
 #, x-machine
 msgid "Play Segments: Off"
 msgstr "Lire les segments : désactivé"
 
-#: main.ts:600
+#: main.ts:660
 #, x-machine
 msgid "Repeat All: On"
 msgstr "Tout répéter : activé"
 
-#: main.ts:600
+#: main.ts:660
 #, x-machine
 msgid "Repeat All: Off"
 msgstr "Tout répéter : désactivé"
 
-#: main.ts:613
+#: main.ts:673
 #, x-machine
 msgid "Open a video to mark segments"
 msgstr "Ouvrez une vidéo pour marquer des segments"
 
-#: main.ts:617
+#: main.ts:677
 #, x-machine
 msgid "A video can have up to {} segments"
 msgstr "Une vidéo peut avoir jusqu’à {} segments"
 
-#: main.ts:622
+#: main.ts:682
 #, x-machine
 msgid "Segment start: {}"
 msgstr "Début du segment : {}"
 
-#: main.ts:627
+#: main.ts:687
 #, x-machine
 msgid "A segment must be at least {} s long"
 msgstr "Un segment doit durer au moins {} s"
 
-#: main.ts:636
+#: main.ts:696
 #, x-machine
 msgid "Segment {} added: {} – {}"
 msgstr "Segment {} ajouté : {} – {}"
 
-#: main.ts:664
+#: main.ts:725
 #, x-machine
 msgid "Segment {} deleted"
 msgstr "Segment {} supprimé"
 
-#: main.ts:665
+#: main.ts:726
 #, x-machine
 msgid "Undo"
 msgstr "Annuler"
 
-#: main.ts:709
+#: main.ts:770
 #, x-machine
 msgid "Type a time like 1:15.5"
 msgstr "Saisissez une durée comme 1:15.5"
 
-#: main.ts:723
+#: main.ts:784
 #, x-machine
 msgid "Type how many times the segment plays, 1 to 99"
 msgstr "Saisissez combien de fois le segment est lu, de 1 à 99"
 
-#: main.ts:732
+#: main.ts:793
 #, x-machine
 msgid "Play Segments"
 msgstr "Lire les segments"
 
-#: main.ts:733 main.ts:741 main.ts:749 main.ts:756 main.ts:770 main.ts:781 main.ts:793 main.ts:809 manifest.json
+#: main.ts:794 main.ts:802 main.ts:810 main.ts:817 main.ts:849 main.ts:856 main.ts:864 main.ts:878 manifest.json
 #, x-machine
 msgid "Loop Chain"
 msgstr "Loop Chain"
 
-#: main.ts:740
+#: main.ts:801
 #, x-machine
 msgid "Repeat All"
 msgstr "Tout répéter"
 
-#: main.ts:748
+#: main.ts:809
 #, x-machine
 msgid "Mark Segment Start or End"
 msgstr "Marquer le début ou la fin du segment"
 
-#: main.ts:755
+#: main.ts:816
 #, x-machine
 msgid "Undo Delete Segment"
 msgstr "Annuler la suppression du segment"
 
-#: main.ts:769
+#: main.ts:848
 #, x-machine
 msgid "Play This Segment"
 msgstr "Lire ce segment"
 
-#: main.ts:780
+#: main.ts:855
 #, x-machine
 msgid "Segment Active"
 msgstr "Segment actif"
 
-#: main.ts:792
+#: main.ts:863
 #, x-machine
 msgid "Delete Segment"
 msgstr "Supprimer le segment"
 
-#: main.ts:804
+#: main.ts:873
 #, x-machine
 msgid "Loops"
 msgstr "Boucles"
 
-#: main.ts:808
+#: main.ts:877
 #, x-machine
 msgid "Loops Tab"
 msgstr "Onglet Boucles"
