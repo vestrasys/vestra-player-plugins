@@ -756,17 +756,25 @@ test("more than 1000 jumps in a row: a short segment with Repeat All goes on, an
     await markSegment(host, 10, 10.5);
     await host.command("repeat-all").run();
     // Each timer of the plugin plays its time at once (the test host's clock would take minutes for 1000 rounds).
+    // After JUMPS jumps the next timer holds until the switch is off: the count does not depend on the
+    // machine's speed, and the test host goes idle there, so its waits end (they wait for no request in
+    // flight, which a chain running freely never gives).
+    const JUMPS = 1100;
     let timers = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
     timing.sleep = async (ms) => {
       timers++;
+      if (host.seeks.length >= JUMPS) await held;
       // A turn of the event loop, as a timer gives.
-      await new Promise((resolve) => setImmediate(resolve));
+      else await new Promise((resolve) => setImmediate(resolve));
       const s = host.source;
       if (s.phase === "ready" && !s.paused)
         host.setSource({ position: s.position! + (s.rate * ms) / 1000 });
     };
     await switchOn(host, 9.9);
-    await until(host, () => host.seeks.length > 1100, 3000);
+    await until(host, () => host.seeks.length >= JUMPS);
+    assert.equal(host.seeks.length, JUMPS);
     assert.equal(host.source.paused, false);
     assert.ok(host.seeks.every((seek) => seek.seconds === 10));
     // One wait per jump: no loop runs without waiting for playback to cross the end.
@@ -774,10 +782,15 @@ test("more than 1000 jumps in a row: a short segment with Repeat All goes on, an
       timers <= host.seeks.length + 2,
       `${timers} timers for ${host.seeks.length} jumps`,
     );
+    // Still running: the wait for the next end is armed.
+    assert.notEqual(armed(host), null);
     await host.command("toggle").run();
+    // Playback goes on past the end the chain was waiting for: no jump comes.
+    release();
     await host.settle(50);
     const count = host.seeks.length;
     await host.settle(200);
+    assert.equal(count, JUMPS);
     assert.equal(host.seeks.length, count);
     assert.equal(armed(host), null);
     await stop();

@@ -263,12 +263,15 @@ export default function activate(plugin: Plugin) {
   /** Counts the user's starts and stops of the chain: only the latest one seeks. */
   let intent = 0;
   let stopped = false;
+  /**
+   * The waits running now (pause). Each one leaves the set when it ends, so
+   * nothing is kept per wait: a race against one long-lived promise would
+   * hang a reaction on it at every wait, thousands in a long Repeat All run.
+   */
+  const waits = new Set<() => void>();
   /** Wakes a waiting jump early, to look again: the list, the switch or the file changed. */
-  let nudge = () => {};
-  let nudged = new Promise<void>((resolve) => (nudge = resolve));
   function poke() {
-    nudge();
-    nudged = new Promise<void>((resolve) => (nudge = resolve));
+    for (const wake of [...waits]) wake();
   }
   plugin.onDispose(() => {
     if (fading) clearTimeout(fading);
@@ -517,7 +520,14 @@ export default function activate(plugin: Plugin) {
 
   /** Sleep `ms`, or less when poked. */
   const pause = (ms: number) =>
-    Promise.race([timing.sleep(Math.max(5, ms)), nudged]);
+    new Promise<void>((resolve) => {
+      const wake = () => {
+        waits.delete(wake);
+        resolve();
+      };
+      waits.add(wake);
+      void timing.sleep(Math.max(5, ms)).then(wake);
+    });
 
   /** Counts the waits for an end: a newer one takes over, the older one stops at its next look. */
   let runner = 0;
