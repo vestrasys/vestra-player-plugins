@@ -1357,7 +1357,7 @@ test("woken too late to look before the end of the file: playback that ran into 
     await time.play(100);
     assert.deepEqual(to(time.jumps), [290, 290, 290]);
     assert.equal(host.source.phase, "ready");
-    // Third pass: in standby again; the trigger saw playback on its way, then the user seeked to the end.
+    // Third pass: in standby again; the trigger saw playback on its way, then the user moved to the end.
     await time.play(5000);
     await host.park();
     await host.advance(4000);
@@ -1383,7 +1383,7 @@ test("the end of the file after the timer already started the next pass changes 
     const time = clock(host);
     await switchOn(host);
     await time.play(10_000);
-    // The timer seeked back for the second pass; a late "ended" of the first pass arrives.
+    // The timer jumped back for the second pass; a late "ended" of the first pass arrives.
     assert.deepEqual(to(time.jumps), [290, 290]);
     host.setSource({
       phase: "ended",

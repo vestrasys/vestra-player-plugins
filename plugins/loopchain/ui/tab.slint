@@ -758,11 +758,11 @@ component MiniTimeline {
         stroke-width: 1px;
     }
     for bar in LoopBridge.bars: Rectangle {
-        property <float> ba: bar.selected && root.drag == "a" ? root.drag-at : bar.a;
-        property <float> bb: bar.selected && root.drag == "b" ? root.drag-at : bar.b;
-        x: root.inset + self.ba * root.span;
+        property <float> bar-a: bar.selected && root.drag == "a" ? root.drag-at : bar.a;
+        property <float> bar-b: bar.selected && root.drag == "b" ? root.drag-at : bar.b;
+        x: root.inset + self.bar-a * root.span;
         y: 34px;
-        width: max(4px, (self.bb - self.ba) * root.span);
+        width: max(4px, (self.bar-b - self.bar-a) * root.span);
         height: 8px;
         border-radius: 2px;
         // The gap: a 1px edge in the background colour, so bars that touch read as two.

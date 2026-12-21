@@ -551,7 +551,7 @@ export default function activate(plugin: Plugin) {
    * leaves playback crossing the end on its own from there, and the end ahead
    * is worked out again from that position. A look at or just after the end
    * keeps the last pin, so a seek in between makes the jump `stale`.
-   * `base` is the first pin; `landed`: the plugin has just seeked to
+   * `base` is the first pin; `landed`: the plugin has just jumped to
    * `from`, which the player's state may not show yet.
    */
   async function crossingAfter(
@@ -711,7 +711,8 @@ export default function activate(plugin: Plugin) {
     )
       pin = state;
     // Woken late (from standby, say), the wait may never have looked before the end: the ends trigger's `enter`
-    // saw playback on its way to it, and pinned to that state nobody has paused, seeked or changed the speed since.
+    // saw playback on its way to it, and pinned to that state nobody has paused, moved the position or changed the
+    // speed since.
     const seen = heading;
     if (
       !pin &&
