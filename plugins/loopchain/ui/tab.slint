@@ -1,0 +1,1384 @@
+// The Loops sidebar tab, a sibling of the Playback panel's A-B Loop section: at the top the point editor (the mini
+// timeline, A and B, how often the segment plays, Add Segment or Done), then Play Segments and Repeat All, then the
+// list. Every row is a layout and every text one line (elided, its whole wording in a tooltip); every control is
+// labelled or has a visible shape, and every text is @tr (English source; locales/<lang>.po translate it).
+import { ListView, Switch } from "std-widgets.slint";
+import { Theme } from "@vestra/theme.slint";
+import { Icons } from "@vestra/icons.slint";
+import { Check, KeyHint, ToolTipArea, ToolTipKey } from "@vestra/widgets.slint";
+import { VestraFocus } from "@vestra/focus.slint";
+
+// One row of the list.
+export struct SegmentRow {
+    id: int,
+    number: int,
+    // The two ends as shown ("1:05.3").
+    a: string,
+    b: string,
+    // Its length: "5.0" with `seconds` (the tab adds the unit), else as a time ("1:12.0").
+    length: string,
+    seconds: bool,
+    enabled: bool,
+    playing: bool,
+    // Loaded into the point editor.
+    selected: bool,
+}
+
+// One segment on the mini timeline: its ends as places in the part shown (0–1).
+export struct Bar {
+    id: int,
+    a: float,
+    b: float,
+    enabled: bool,
+    playing: bool,
+    selected: bool,
+}
+
+// The first key of each command, "" without one (none has a default key).
+export struct Keys {
+    seta: string,
+    setb: string,
+    add: string,
+    cleara: string,
+    clearb: string,
+    toggle: string,
+}
+
+export global LoopBridge {
+    // A video whose segments can be kept is open: the editor works.
+    in property <bool> usable;
+    in property <bool> on;
+    in property <bool> repeat-all;
+    in property <[SegmentRow]> rows;
+    in property <[Bar]> bars;
+    // The position in the part shown (0–1), -1 while unknown or outside it.
+    in property <float> head: -1;
+    // Chapter starts as one Path in a 1000 × 1 view box.
+    in property <string> ticks;
+    // The mini timeline shows the neighbourhood of the segment being edited, from view-start to view-end.
+    in property <bool> zoomed;
+    in property <string> view-start;
+    in property <string> view-end;
+    // The part shown in seconds (its start and length), for the time a dragged flag shows; `whole`: whole seconds.
+    in property <float> view-from;
+    in property <float> view-length;
+    in property <bool> whole;
+    // The playing segment's number (0: none); else the position.
+    in property <int> status-segment;
+    in property <string> status-position;
+    // The player's A-B loop holds playback while Play segments is on: the segments wait.
+    in property <bool> loop-waiting;
+    // The point editor: a segment is being edited (its number), else a new one is drafted.
+    in property <bool> editing;
+    in property <int> edit-number;
+    // The points as "4:02.3", "" while unset, and their places on the mini timeline (-1: not shown).
+    in property <string> point-a;
+    in property <string> point-b;
+    in property <float> a-at: -1;
+    in property <float> b-at: -1;
+    // The draft has A and B far enough apart: drawn as a span.
+    in property <bool> draft-span;
+    in property <bool> can-add;
+    in property <bool> full;
+    // The last refusal (or change) of a point, said in its field's tooltip: "b-early", "a-late", "b-cleared",
+    // "outside", "format" or "".
+    in property <string> note;
+    in property <string> min-length: "0.5";
+    // The point a refusal concerns (a red edge on its field): "a", "b" or "".
+    in property <string> invalid;
+    // Bumped when a typed value was applied: the field closes.
+    in property <int> done;
+    // Play Segments is on and no segment is active.
+    in property <bool> no-enabled;
+    in property <Keys> keys;
+    callback set-on(bool);
+    callback set-repeat-all(bool);
+    // The point editor: "a" or "b" set at the position, cleared, nudged 0.1 s (-1 back, +1 forward) or typed.
+    callback set-point(string);
+    callback clear-point(string);
+    callback nudge(string, int);
+    callback type-point(string, string);
+    callback add();
+    // A row (or its bar) into the editor; Done.
+    callback select(int);
+    callback finish();
+    // How many segments a video can have.
+    in property <int> max-segments;
+    callback seek-to(int);
+    callback set-enabled(int, bool);
+    callback remove(int);
+    // A row dropped at this place in the list (0-based).
+    callback move(int, int);
+    // An end ("a" or "b") of the segment being edited, dragged on the mini timeline to this place (0–1).
+    callback edge-moved(string, float);
+    callback context-menu(float, float);
+    // A right click on a row: its menu (the row's own actions and the tab's).
+    callback row-menu(int, float, float);
+    callback focus-changed(bool);
+    // A field was closed without applying (Esc, or a click elsewhere): a refusal shown for it goes.
+    callback typing-cancelled();
+    callback dragging(bool);
+}
+
+// The tab's own glyphs, in the V-Line style of @vestra/icons.slint (1.5px round-capped lines) in 14×12 boxes.
+global Glyphs {
+    // Six dots: the row can be dragged.
+    out property <string> grip: "M 5 2.5 L 5.01 2.5 M 9 2.5 L 9.01 2.5 M 5 6 L 5.01 6 M 9 6 L 9.01 6 M 5 9.5 L 5.01 9.5 M 9 9.5 L 9.01 9.5";
+    // An eye, and the same eye struck through (a deactivated segment).
+    out property <string> eye: "M 1.5 6 Q 7 0.5 12.5 6 Q 7 11.5 1.5 6 Z M 8.5 6 A 1.5 1.5 0 1 1 5.5 6 A 1.5 1.5 0 1 1 8.5 6 Z";
+    out property <string> eye-off: "M 1.5 6 Q 7 0.5 12.5 6 Q 7 11.5 1.5 6 Z M 8.5 6 A 1.5 1.5 0 1 1 5.5 6 A 1.5 1.5 0 1 1 8.5 6 Z M 2.5 1 L 11.5 11";
+    out property <string> less: "M 8.5 2.5 L 5 6 L 8.5 9.5";
+    out property <string> more: "M 5.5 2.5 L 9 6 L 5.5 9.5";
+    out property <string> clear: "M 4 2.5 L 10 9.5 M 10 2.5 L 4 9.5";
+    out property <string> minus: "M 3.5 6 H 10.5";
+    out property <string> plus: "M 3.5 6 H 10.5 M 7 2.5 V 9.5";
+    // A small play triangle: the row being played.
+    out property <string> play: "M 4.5 2.5 L 10 6 L 4.5 9.5 Z";
+}
+
+// A time as the tab writes it ("1:05.3", "1:02:05.3"; whole seconds with `whole`), for a flag being dragged.
+global Clock {
+    public pure function text(seconds: float, whole: bool) -> string {
+        let tenths = whole ? floor(max(0, seconds)) * 10 : round(max(0, seconds) * 10);
+        let h = floor(tenths / 36000);
+        let m = floor((tenths - h * 36000) / 600);
+        let s = floor((tenths - h * 36000 - m * 600) / 10);
+        let d = tenths - h * 36000 - m * 600 - s * 10;
+        return (h > 0 ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s + (whole ? "" : "." + d);
+    }
+}
+
+component Glyph inherits Path {
+    in property <string> glyph;
+    in property <brush> color: Theme.text-list;
+    width: 14px;
+    height: 12px;
+    viewbox-width: 14;
+    viewbox-height: 12;
+    commands: self.glyph;
+    fill: transparent;
+    stroke: self.color;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+// One line of text that never wraps: it takes the width its row leaves and elides there, with its whole wording in
+// a tooltip when it does not fit.
+component Line {
+    in property <string> text;
+    in property <brush> color: Theme.text-list;
+    in property <string> tip;
+    min-height: 16px;
+    horizontal-stretch: 1;
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip != "" ? root.tip : label.preferred-width > root.width ? root.text : "";
+        label := Text {
+            width: root.width;
+            text: root.text;
+            color: root.color;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// A section heading: its name and a line to the right edge.
+component Heading {
+    in property <string> text;
+    min-height: 24px;
+    HorizontalLayout {
+        spacing: 8px;
+        padding-top: 6px;
+        Text {
+            text: root.text.to-uppercase();
+            color: Theme.text-dim;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 0;
+        }
+        VerticalLayout {
+            alignment: center;
+            padding-top: 1px;
+            Rectangle { height: 1px; background: Theme.line; }
+        }
+    }
+}
+
+// A compact button (21px): a glyph and/or a label; the tooltip names it with its key.
+component Btn {
+    in property <string> text;
+    in property <string> glyph;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    in property <[ToolTipKey]> tip-keys;
+    in property <string> tip-detail;
+    callback clicked();
+    min-height: Theme.button-height;
+    preferred-height: Theme.button-height;
+    min-width: max(22px, row.min-width);
+    preferred-width: max(22px, row.preferred-width);
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.text != "" ? root.text : root.tip;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        keys: root.tip-keys;
+        detail: root.tip-detail;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: Theme.radius-control;
+            background: !root.enabled ? Theme.button-disabled
+                : touch.pressed ? Theme.button-press
+                : touch.has-hover ? Theme.button-hover : Theme.button-bg;
+            row := HorizontalLayout {
+                padding-left: root.text == "" ? 4px : 8px;
+                padding-right: root.text == "" ? 4px : 8px;
+                spacing: root.glyph != "" && root.text != "" ? 4px : 0px;
+                alignment: center;
+                if root.glyph != "": VerticalLayout {
+                    alignment: center;
+                    Glyph { glyph: root.glyph; color: root.enabled ? Theme.text-list : Theme.icon-disabled; }
+                }
+                if root.text != "": Text {
+                    text: root.text;
+                    color: root.enabled ? Theme.text-list : Theme.text-dim;
+                    font-size: Theme.font-body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                enabled: root.enabled;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+}
+
+// The primary action of the editor (Add Segment): filled with the accent, its key inside when it has one.
+component PrimaryBtn {
+    in property <string> text;
+    in property <string> key;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    callback clicked();
+    min-height: Theme.button-primary-height;
+    preferred-height: Theme.button-primary-height;
+    min-width: max(90px, row.min-width);
+    preferred-width: max(90px, row.preferred-width);
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: Theme.radius-control;
+            background: !root.enabled ? Theme.accent-disabled : touch.pressed ? Theme.accent-press : Theme.accent;
+            opacity: root.enabled && touch.has-hover ? 0.9 : 1;
+            row := HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                alignment: center;
+                Text {
+                    text: root.text;
+                    color: root.enabled ? Theme.text : Theme.text-dim;
+                    font-size: Theme.font-body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    padding-left: root.key != "" ? 6px : 0px;
+                    KeyHint { text: root.key; }
+                }
+            }
+            touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                enabled: root.enabled;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+}
+
+// A ‹ or › nudge (or − +): one step on the press, then repeating while it is held.
+component NudgeBtn {
+    in property <string> glyph;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    in property <[ToolTipKey]> tip-keys;
+    callback step();
+    // Held past the first delay: repeating.
+    private property <bool> repeating;
+    min-height: Theme.button-height;
+    preferred-height: Theme.button-height;
+    min-width: 22px;
+    preferred-width: 22px;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.step(); } }
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        keys: root.tip-keys;
+        detail: root.enabled ? @tr("hold to repeat") : "";
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: Theme.radius-control;
+            background: !root.enabled ? Theme.button-disabled
+                : touch.pressed ? Theme.button-press
+                : touch.has-hover ? Theme.button-hover : Theme.button-bg;
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    alignment: center;
+                    Glyph { glyph: root.glyph; color: root.enabled ? Theme.text-list : Theme.icon-disabled; }
+                }
+            }
+            touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                enabled: root.enabled;
+                pointer-event(event) => {
+                    if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                        root.repeating = false;
+                        root.step();
+                    }
+                }
+            }
+        }
+    }
+    Timer {
+        interval: root.repeating ? 60ms : 400ms;
+        running: touch.pressed && root.enabled;
+        triggered => {
+            root.repeating = true;
+            root.step();
+        }
+    }
+}
+
+// "Set A here" / "Set B here": an outlined button, greyed with the reason in its tooltip while no video is open.
+component SetBtn {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <string> tip;
+    in property <[ToolTipKey]> tip-keys;
+    in property <string> tip-detail;
+    callback clicked();
+    min-height: Theme.button-height;
+    preferred-height: Theme.button-height;
+    min-width: 64px;
+    preferred-width: max(64px, row.preferred-width);
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        keys: root.tip-keys;
+        detail: root.tip-detail;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: Theme.radius-control;
+            border-width: 1px;
+            border-color: !root.enabled ? Theme.icon-disabled : touch.has-hover ? Theme.accent : Theme.text-dim;
+            background: !root.enabled ? transparent : touch.pressed ? Theme.button-press
+                : touch.has-hover ? Theme.button-hover : transparent;
+            row := HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: root.text;
+                    color: root.enabled ? Theme.text-list : Theme.text-dim;
+                    font-size: Theme.font-body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                enabled: root.enabled;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+}
+
+// A value in a field-shaped box that a click opens for typing: Enter applies (the plugin answers with `done`, or
+// marks it `invalid` and the field stays open), Esc or leaving the field keeps the old value.
+component EditValue {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> invalid;
+    in property <string> tip;
+    in property <string> tip-detail;
+    in property <length> box: 64px;
+    // The text the field opens with (the value without its unit); by default the shown text.
+    in property <string> edit-text: root.text;
+    // Shown dim while there is no value (a point not set): the box still opens for typing.
+    in property <string> placeholder;
+    in property <int> done;
+    callback apply(string);
+    // The field closed by Enter (applied) or Esc: the parent says where the keys go.
+    callback closed();
+    private property <bool> typing;
+    changed done => {
+        if root.typing {
+            root.stop();
+            root.closed();
+        }
+    }
+    public function start() {
+        if !root.enabled { return; }
+        root.typing = true;
+        field.text = root.edit-text;
+        field.focus();
+        field.select-all();
+    }
+    function stop() {
+        root.typing = false;
+        field.clear-focus();
+    }
+    // The same size open or closed: nothing beside it moves.
+    min-width: root.box;
+    preferred-width: max(root.box, label.preferred-width + 14px);
+    height: Theme.input-height;
+    horizontal-stretch: 0;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        visible: !root.typing;
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: root.invalid ? Theme.danger : touch.has-hover && root.enabled ? Theme.accent : Theme.line;
+        background: Theme.bg-list;
+        area := ToolTipArea {
+            width: 100%;
+            height: 100%;
+            text: root.tip;
+            detail: root.enabled ? root.tip-detail : "";
+            label := Text {
+                width: area.width;
+                height: area.height;
+                text: root.text != "" ? root.text : root.placeholder;
+                color: root.enabled && root.text != "" ? Theme.text : Theme.text-dim;
+                font-size: Theme.font-body;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                enabled: root.enabled;
+                mouse-cursor: MouseCursor.text;
+                clicked => { root.start(); }
+            }
+        }
+    }
+    // A refused value: a ring in the theme's danger colour around the field, open or closed (the accent would read
+    // as focus).
+    Rectangle {
+        visible: root.invalid;
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: Theme.radius-control + 2px;
+        border-width: 1px;
+        border-color: Theme.danger;
+    }
+    FocusScope {
+        visible: root.typing;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.stop();
+                LoopBridge.typing-cancelled();
+                root.closed();
+                return accept;
+            }
+            return reject;
+        }
+        // A plain text input in a field-shaped box (no clear button, so nothing in it shifts).
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: Theme.radius-control;
+            border-width: 1px;
+            border-color: root.invalid ? Theme.danger : Theme.accent;
+            background: Theme.bg-list;
+        }
+        field := TextInput {
+            x: 4px;
+            width: parent.width - 8px;
+            height: parent.height;
+            single-line: true;
+            color: Theme.text;
+            font-size: Theme.font-body;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            enabled: root.typing;
+            accepted => { root.apply(self.text); }
+            changed has-focus => {
+                LoopBridge.focus-changed(self.has-focus);
+                // Left by a click elsewhere: nothing applied, a refusal shown for it goes.
+                if !self.has-focus && root.typing {
+                    root.typing = false;
+                    LoopBridge.typing-cancelled();
+                }
+            }
+        }
+    }
+}
+
+// A point badge: its letter in a 16px box, filled when the point is set.
+component Badge inherits Rectangle {
+    in property <string> letter;
+    in property <bool> set;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    background: root.set ? Theme.accent : transparent;
+    border-width: root.set ? 0px : 1px;
+    border-color: Theme.text-dim;
+    Text {
+        text: root.letter;
+        color: root.set ? Theme.text : Theme.text-dim;
+        font-size: Theme.font-body - 1px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// A point's row, as in the Playback panel: its badge, then while the point is not set the "Set A here" button, and
+// once it is the time (click to type one), the ‹ › nudges and × to clear it. A segment being edited keeps both
+// points: there "Here" (set at the current position) stands where × would.
+component PointRow {
+    in property <string> letter;
+    // "a" or "b".
+    in property <string> point;
+    in property <string> value;
+    in property <string> set-text;
+    in property <string> set-tip;
+    in property <string> set-key;
+    in property <string> clear-tip;
+    in property <string> clear-key;
+    in property <string> back-tip;
+    in property <string> forward-tip;
+    callback closed();
+    private property <bool> usable: LoopBridge.usable;
+    private property <bool> has: root.value != "";
+    private property <string> why: @tr("Open a video to mark segments");
+    HorizontalLayout {
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            Badge { letter: root.letter; set: root.has; }
+        }
+        if !root.has: SetBtn {
+            text: root.set-text;
+            enabled: root.usable;
+            tip: root.usable ? root.set-tip : root.why;
+            tip-keys: [{ key: root.set-key, text: "" }];
+            tip-detail: root.usable ? @tr("at the current position") : "";
+            clicked => { LoopBridge.set-point(root.point); }
+        }
+        EditValue {
+            text: root.value;
+            placeholder: "–:––.–";
+            enabled: root.usable;
+            invalid: LoopBridge.invalid == root.point;
+            done: LoopBridge.done;
+            tip: LoopBridge.invalid != root.point ? (root.letter == "A" ? @tr("Start point") : @tr("End point"))
+                : LoopBridge.note == "b-early" ? @tr("B must be at least {} s after A", LoopBridge.min-length)
+                : LoopBridge.note == "a-late" ? @tr("A must be at least {} s before B", LoopBridge.min-length)
+                : LoopBridge.note == "format" ? @tr("Type a time like 1:15.5")
+                : @tr("Type a time inside the video, like 1:15.5");
+            tip-detail: @tr("click: type a time");
+            apply(text) => { LoopBridge.type-point(root.point, text); }
+            closed => { root.closed(); }
+        }
+        if root.has: NudgeBtn {
+            glyph: Glyphs.less;
+            enabled: root.usable;
+            tip: root.back-tip;
+            step => { LoopBridge.nudge(root.point, -1); }
+        }
+        if root.has: NudgeBtn {
+            glyph: Glyphs.more;
+            enabled: root.usable;
+            tip: root.forward-tip;
+            step => { LoopBridge.nudge(root.point, 1); }
+        }
+        if root.has && !LoopBridge.editing: Btn {
+            glyph: Glyphs.clear;
+            enabled: root.usable;
+            tip: root.clear-tip;
+            tip-keys: [{ key: root.clear-key, text: "" }];
+            clicked => { LoopBridge.clear-point(root.point); }
+        }
+        if root.has && LoopBridge.editing: Btn {
+            // TRANSLATORS: a short button: move this point of the segment being edited to the current position.
+            text: @tr("Here");
+            enabled: root.usable;
+            tip: root.set-tip;
+            tip-keys: [{ key: root.set-key, text: "" }];
+            tip-detail: @tr("at the current position");
+            clicked => { LoopBridge.set-point(root.point); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+}
+
+// A point flag on the mini timeline: a 12px badge with its letter and a stem down to the track. `drag`: the flag of
+// the segment being edited, which moves its end.
+component Flag {
+    in property <string> letter;
+    in property <length> at;
+    // Where the badge sits on its staff: -1 left of it, 1 right of it (two flags close together), 0 centred.
+    in property <int> side;
+    in property <bool> drag;
+    in property <bool> hover;
+    Rectangle {
+        x: root.at - 0.5px;
+        y: 26px;
+        width: 1px;
+        height: 10px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        x: root.side < 0 ? root.at - 12px : root.side > 0 ? root.at : root.at - 6px;
+        y: 14px;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: Theme.accent;
+        border-width: root.hover ? 1px : 0px;
+        border-color: Theme.text;
+        Text {
+            text: root.letter;
+            color: Theme.text;
+            font-size: Theme.font-xs;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// The mini timeline: the track, the chapter ticks, every segment as a bar (each at least 4px wide with a 1px gap, so
+// short neighbours stay apart; deactivated ones dim, the playing one in the playing colour, the edited one or the
+// draft in the accent with its A and B flags), the position dot, at the top right the segment playing ("Segment 2"),
+// the A-B loop notice or the position, and at the top left the times shown while it is zoomed to the segment being
+// edited or the draft. A click on a bar edits that segment; the flags of the edited one or of the draft drag its ends.
+component MiniTimeline {
+    private property <length> inset: 7px;
+    private property <length> span: max(1px, self.width - 2 * self.inset);
+    // The flag being dragged ("a", "b" or ""), and where it is (0–1).
+    private property <string> drag;
+    private property <float> drag-at;
+    // After a release the flag stays where it was let go until the plugin's value arrives.
+    private property <bool> settling;
+    // The flag being dragged and its time now, for the point fields.
+    out property <string> dragged: root.settling ? "" : root.drag;
+    out property <string> dragged-text: Clock.text(LoopBridge.view-from + root.drag-at * LoopBridge.view-length, LoopBridge.whole);
+    private property <float> a: root.drag == "a" ? root.drag-at : LoopBridge.a-at;
+    private property <float> b: root.drag == "b" ? root.drag-at : LoopBridge.b-at;
+    // The flags drag the ends of the segment being edited, or of a draft with both points.
+    private property <bool> draggable: LoopBridge.editing || LoopBridge.draft-span;
+    // The shortest segment as a part of the view: a dragged flag stays that far from the other one.
+    private property <float> gap: LoopBridge.view-length > 0 ? LoopBridge.min-length.to-float() / LoopBridge.view-length : 0;
+    // The two flags closer than a badge: A's badge goes left of its staff, B's right, and the touch areas split
+    // at the middle between them (the flag nearer the pointer wins).
+    private property <length> ax: root.inset + root.a * root.span;
+    private property <length> bx: root.inset + root.b * root.span;
+    private property <bool> close: root.a >= 0 && root.b >= 0 && root.bx - root.ax < 14px;
+    private property <length> mid: (root.ax + root.bx) / 2;
+    Timer {
+        interval: 600ms;
+        running: root.settling;
+        triggered => {
+            root.settling = false;
+            root.drag = "";
+        }
+    }
+    // Its own line of text at the top (the zoomed range left, the segment playing, the A-B loop notice or the position right), the flags below it, the
+    // track at the bottom: no text ever lies under a flag.
+    height: 46px;
+    horizontal-stretch: 1;
+    Rectangle {
+        x: root.inset;
+        y: 37px;
+        width: root.span;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.line;
+    }
+    if LoopBridge.ticks != "": Path {
+        x: root.inset;
+        y: 34px;
+        width: root.span;
+        height: 8px;
+        commands: LoopBridge.ticks;
+        viewbox-width: 1000;
+        viewbox-height: 1;
+        fit: fill;
+        stroke: Theme.text-dim;
+        stroke-width: 1px;
+    }
+    for bar in LoopBridge.bars: Rectangle {
+        property <float> bar-a: bar.selected && root.drag == "a" ? root.drag-at : bar.a;
+        property <float> bar-b: bar.selected && root.drag == "b" ? root.drag-at : bar.b;
+        x: root.inset + self.bar-a * root.span;
+        y: 34px;
+        width: max(4px, (self.bar-b - self.bar-a) * root.span);
+        height: 8px;
+        border-radius: 2px;
+        // The gap: a 1px edge in the background colour, so bars that touch read as two.
+        border-width: 1px;
+        border-color: Theme.bg-panel;
+        background: bar.selected ? Theme.accent-fill
+            : bar.playing ? Theme.playing
+            : !bar.enabled ? Theme.bg-panel
+            : bar-touch.has-hover ? Theme.text-list : Theme.text-dim;
+        // A deactivated segment: an outline only, clearly dimmer than an active one but in sight.
+        Rectangle {
+            visible: !bar.enabled && !bar.selected;
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            border-radius: 1px;
+            border-width: 1px;
+            border-color: bar-touch.has-hover ? Theme.text-list : Theme.text-dim;
+        }
+        bar-touch := TouchArea {
+            width: 100%;
+            height: 100%;
+            mouse-cursor: pointer;
+            clicked => { LoopBridge.select(bar.id); }
+        }
+    }
+    // The edited segment again, on top of any segment it overlaps.
+    if LoopBridge.editing && root.a >= 0 && root.b >= 0: Rectangle {
+        x: root.inset + root.a * root.span;
+        y: 34px;
+        width: max(4px, (root.b - root.a) * root.span);
+        height: 8px;
+        border-radius: 2px;
+        border-width: 1px;
+        border-color: Theme.bg-panel;
+        background: Theme.accent-fill;
+    }
+    // The draft's span between its flags, once A and B are both set.
+    if LoopBridge.draft-span && root.a >= 0 && root.b >= 0: Rectangle {
+        x: root.inset + root.a * root.span;
+        y: 35px;
+        width: max(2px, (root.b - root.a) * root.span);
+        height: 6px;
+        border-radius: 2px;
+        background: Theme.icon-disabled;
+    }
+    if root.a >= 0: Flag {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        letter: "A";
+        at: root.ax;
+        side: root.close ? -1 : 0;
+        hover: a-touch.has-hover || root.drag == "a";
+    }
+    if root.b >= 0: Flag {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        letter: "B";
+        at: root.bx;
+        side: root.close ? 1 : 0;
+        hover: b-touch.has-hover || root.drag == "b";
+    }
+    if LoopBridge.head >= 0: Rectangle {
+        x: root.inset + LoopBridge.head * root.span - 4px;
+        y: 34px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.text;
+        border-width: 1px;
+        border-color: Theme.bg-list;
+    }
+    // The top line: the zoomed range at the left (it elides rather than meet the right part), the segment playing,
+    // the A-B loop notice or the position at the right.
+    status-area := ToolTipArea {
+        x: root.width - self.width;
+        y: 0;
+        width: min(status.preferred-width, root.width * 0.6);
+        height: 12px;
+        text: LoopBridge.loop-waiting ? @tr("The player's A-B loop is on; the segments play again once it is cleared")
+            : LoopBridge.status-segment > 0 ? @tr("The segment playing") : "";
+        status := Text {
+            width: parent.width;
+            height: parent.height;
+            // TRANSLATORS: at the top right of the small timeline while the player's own A-B loop holds playback.
+            text: LoopBridge.loop-waiting ? @tr("Waiting: A-B loop is on")
+                : LoopBridge.status-segment > 0 ? @tr("Segment {}", LoopBridge.status-segment)
+                : LoopBridge.status-position;
+            color: LoopBridge.loop-waiting ? Theme.accent : LoopBridge.status-segment > 0 ? Theme.text : Theme.text-dim;
+            font-family: Theme.font-mono;
+            font-size: Theme.font-xs + 1px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if LoopBridge.zoomed: ToolTipArea {
+        x: 0;
+        y: 0;
+        width: max(0px, root.width - status-area.width - 8px);
+        height: 12px;
+        text: @tr("Zoomed in on the segment being edited; Done shows the whole video again");
+        Text {
+            width: parent.width;
+            height: parent.height;
+            // TRANSLATORS: the part of the video the small timeline shows while it is zoomed ("1:02.0 – 1:22.0").
+            text: @tr("{} – {}", LoopBridge.view-start, LoopBridge.view-end);
+            color: Theme.text-dim;
+            font-family: Theme.font-mono;
+            font-size: Theme.font-xs + 1px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    // The flags of the edited segment or of the draft drag its ends (each stays 0.5 s from the other, as the plugin
+    // holds it).
+    a-touch := TouchArea {
+        enabled: root.draggable && LoopBridge.a-at >= 0;
+        x: root.close ? root.ax - 14px : root.ax - 7px;
+        y: 12px;
+        width: root.close ? root.mid - self.x : 14px;
+        height: 32px;
+        mouse-cursor: root.draggable ? MouseCursor.ew-resize : default;
+        moved => {
+            if self.pressed {
+                if root.drag != "a" || root.settling { LoopBridge.dragging(true); }
+                root.settling = false;
+                root.drag = "a";
+                root.drag-at = max(0, min(LoopBridge.b-at - root.gap, (self.x + self.mouse-x - root.inset) / root.span));
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag == "a" && !root.settling {
+                LoopBridge.dragging(false);
+                if event.kind == PointerEventKind.up { LoopBridge.edge-moved("a", root.drag-at); root.settling = true; }
+                else { root.drag = ""; }
+            }
+        }
+    }
+    b-touch := TouchArea {
+        enabled: root.draggable && LoopBridge.b-at >= 0;
+        x: root.close ? root.mid : root.bx - 7px;
+        y: 12px;
+        width: root.close ? root.bx + 14px - root.mid : 14px;
+        height: 32px;
+        mouse-cursor: root.draggable ? MouseCursor.ew-resize : default;
+        moved => {
+            if self.pressed {
+                if root.drag != "b" || root.settling { LoopBridge.dragging(true); }
+                root.settling = false;
+                root.drag = "b";
+                root.drag-at = max(LoopBridge.a-at + root.gap, min(1, (self.x + self.mouse-x - root.inset) / root.span));
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.drag == "b" && !root.settling {
+                LoopBridge.dragging(false);
+                if event.kind == PointerEventKind.up { LoopBridge.edge-moved("b", root.drag-at); root.settling = true; }
+                else { root.drag = ""; }
+            }
+        }
+    }
+}
+
+// An icon button of a row (the eye, ✕): a click acts, a right click opens the row's menu like anywhere on the row.
+component RowIcon {
+    in property <string> icon;
+    in property <length> icon-width: 14px;
+    in property <length> icon-height: 12px;
+    in property <string> tip;
+    in property <string> label;
+    callback clicked();
+    callback menu(length, length);
+    width: Theme.button-height;
+    height: Theme.button-height;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    ToolTipArea {
+        width: 100%;
+        height: 100%;
+        text: root.tip;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: Theme.radius-control;
+            background: touch.pressed ? Theme.button-press : touch.has-hover ? Theme.button-hover : transparent;
+            Path {
+                width: root.icon-width;
+                height: root.icon-height;
+                viewbox-width: root.icon-width / 1px;
+                viewbox-height: root.icon-height / 1px;
+                commands: root.icon;
+                fill: transparent;
+                stroke: touch.has-hover ? Theme.accent : Theme.text-dim;
+                stroke-width: 1.5px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+            touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                clicked => { root.clicked(); }
+                pointer-event(event) => {
+                    if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                        root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One segment: grip, number (a play mark while it plays), A – B, its length, eye, ✕. A click edits it, a double click
+// plays it, a drag from anywhere but its buttons reorders, a right click anywhere opens its menu. The edited row has
+// the selection background and an accent edge; the playing one the play mark and its times in the playing colour.
+component SegmentItem inherits Rectangle {
+    in property <SegmentRow> entry;
+    // Being dragged; an insertion line above or below (where the dragged row will drop).
+    in property <bool> dragging;
+    in property <bool> line-above;
+    in property <bool> line-below;
+    // The row waits for its delayed edit (highlighted already); owned by the tab, so a press on another row cancels it.
+    in property <bool> pending;
+    callback pressed();
+    // A click (not the end of a drag): the tab edits the row a moment later unless a double click comes first.
+    callback single();
+    // A double click: the tab drops the pending edit and plays the row.
+    callback double();
+    callback drag-moved(length);
+    callback drag-ended();
+    callback drag-cancelled();
+    // A press moved past the threshold: from then on it is a drag until the button is released, even back within it.
+    private property <bool> moving;
+    // This press ended a drag: its release is no click.
+    private property <bool> was-drag;
+    function menu(x: length, y: length) {
+        LoopBridge.row-menu(root.entry.id, x / 1px, y / 1px);
+    }
+    height: Theme.form-row-gap;
+    background: root.dragging || root.entry.selected || root.pending ? Theme.selected-bg
+        : area.has-hover ? Theme.hover-bg : transparent;
+    opacity: root.dragging ? 0.6 : 1;
+    // No row-wide tooltip: it covered the rows around and the menu. The eye and ✕ have their own, and the line under
+    // the editor says what a click, a double click and a drag do.
+    area := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: self.pressed && root.moving ? grabbing : pointer;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                root.was-drag = false;
+                root.pressed();
+            }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                if root.moving {
+                    root.was-drag = true;
+                    root.drag-ended();
+                }
+                root.moving = false;
+            }
+            // A cancelled pointer moves nothing.
+            if event.kind == PointerEventKind.cancel {
+                if root.moving { root.drag-cancelled(); }
+                root.moving = false;
+            }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        moved => {
+            if self.pressed && (root.moving || abs(self.mouse-y - self.pressed-y) > 4px) {
+                root.moving = true;
+                root.drag-moved(self.mouse-y - self.pressed-y);
+            }
+        }
+        // Slint fires clicked, double-clicked and pointer-event(up) for one release in an order not relied on here:
+        // the tab arms the delayed edit only from `clicked`, and a double click blocks that for the whole gesture.
+        clicked => {
+            if !root.moving && !root.was-drag { root.single(); }
+        }
+        double-clicked => { root.double(); }
+    }
+    // The edited row: an accent edge at its left.
+    Rectangle { x: 0px; width: 2px; background: Theme.accent; visible: root.entry.selected; }
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 2px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            Glyph { glyph: Glyphs.grip; color: area.has-hover || root.dragging ? Theme.text : Theme.text-dim; }
+        }
+        // The number, or the play mark on the row being played.
+        Rectangle {
+            width: 18px;
+            Text {
+                visible: !root.entry.playing;
+                width: parent.width;
+                height: parent.height;
+                text: root.entry.number;
+                color: root.entry.enabled ? Theme.text-dim : Theme.icon-disabled;
+                font-size: Theme.font-xs;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            Glyph {
+                visible: root.entry.playing;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                glyph: Glyphs.play;
+                color: Theme.playing;
+            }
+        }
+        Text {
+            text: @tr("{} – {}", root.entry.a, root.entry.b);
+            // A deactivated segment: in the disabled colour, as the panels show unavailable items.
+            color: root.entry.playing ? Theme.playing : root.entry.enabled ? Theme.text-list : Theme.icon-disabled;
+            font-family: Theme.font-mono;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+            // The times are never cut: the length beside them gives way first.
+            horizontal-stretch: 0;
+            min-width: self.preferred-width;
+        }
+        Text {
+            // TRANSLATORS: a segment's length in seconds ("5.0 s").
+            text: root.entry.seconds ? @tr("{} s", root.entry.length) : root.entry.length;
+            color: root.entry.enabled ? Theme.text-dim : Theme.icon-disabled;
+            font-size: Theme.font-xs;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            min-width: 0px;
+        }
+        VerticalLayout {
+            alignment: center;
+            RowIcon {
+                icon: root.entry.enabled ? Glyphs.eye : Glyphs.eye-off;
+                tip: root.entry.enabled ? @tr("Active: click to skip this segment") : @tr("Skipped: click to play this segment again");
+                label: root.entry.enabled ? @tr("Deactivate") : @tr("Activate");
+                clicked => { LoopBridge.set-enabled(root.entry.id, !root.entry.enabled); }
+                menu(x, y) => { root.menu(x, y); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            RowIcon {
+                icon: Icons.commands("close");
+                icon-width: Icons.box-width("close");
+                icon-height: Icons.box-height("close");
+                tip: @tr("Delete segment");
+                label: @tr("Delete");
+                clicked => { LoopBridge.remove(root.entry.id); }
+                menu(x, y) => { root.menu(x, y); }
+            }
+        }
+    }
+    // Always there, shown while it applies (no element is created or removed during a drag).
+    Rectangle { y: 0px; height: 2px; background: Theme.accent; visible: root.line-above; }
+    Rectangle { y: root.height - 2px; height: 2px; background: Theme.accent; visible: root.line-below; }
+}
+
+export component LoopsTab inherits Rectangle {
+    background: Theme.bg-panel;
+    // The drag of a row: from which index to which (-1: none).
+    private property <int> drag-from: -1;
+    private property <int> drag-to: -1;
+    // Esc during a drag: the rest of that press moves nothing.
+    private property <bool> drag-dropped;
+    // Play Segments changes itself on a click; it follows the plugin's value again.
+    private property <bool> on: LoopBridge.on;
+    changed on => { play-switch.checked = self.on; }
+    // A clicked row: highlighted at once, edited after a moment (so a double click, which plays, never shows the
+    // editor). One for the tab: a press on another row cancels it. After a double click no click arms it again until
+    // the gesture is over (whatever order Slint reports its release in).
+    private property <int> pending-row: -1;
+    private property <bool> double-seen;
+    Timer {
+        interval: 250ms;
+        running: root.pending-row >= 0;
+        triggered => {
+            LoopBridge.select(root.pending-row);
+            root.pending-row = -1;
+        }
+    }
+    Timer {
+        interval: 500ms;
+        running: root.double-seen;
+        triggered => { root.double-seen = false; }
+    }
+    // Editing starts from a row, a bar of the small timeline or a menu: each time the tab takes the
+    // keys, so Esc ends the editing whatever was clicked (keys it does not use go on to the player).
+    private property <bool> editing: LoopBridge.editing;
+    changed editing => { if self.editing { tab-focus.focus(); } }
+    // A field closed (Enter or Esc): while editing the tab keeps the keys (Esc ends the editing, the others go on to
+    // the player's shortcuts); else they go back to the video.
+    function field-closed() {
+        if LoopBridge.editing { tab-focus.focus(); } else { VestraFocus.release(); }
+    }
+    function drag-move(index: int, moved: length) {
+        if root.drag-dropped { return; }
+        // A drag is no click: a pending edit of a row goes.
+        root.pending-row = -1;
+        if root.drag-from < 0 { LoopBridge.dragging(true); }
+        root.drag-from = index;
+        root.drag-to = max(0, min(LoopBridge.rows.length - 1, index + round(moved / Theme.form-row-gap)));
+    }
+    function drag-reset() {
+        if root.drag-from >= 0 { LoopBridge.dragging(false); }
+        root.drag-from = -1;
+        root.drag-to = -1;
+    }
+    function drag-end() {
+        if !root.drag-dropped && root.drag-from >= 0 && root.drag-to >= 0 && root.drag-to != root.drag-from {
+            LoopBridge.move(LoopBridge.rows[root.drag-from].id, root.drag-to);
+        }
+        root.drag-reset();
+        root.drag-dropped = false;
+    }
+    function drag-cancel() {
+        root.drag-reset();
+        root.drag-dropped = false;
+    }
+    // A right click on the tab outside the rows: the tab's menu, without the row actions.
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                LoopBridge.context-menu((self.absolute-position.x + self.mouse-x) / 1px, (self.absolute-position.y + self.mouse-y) / 1px);
+            }
+        }
+    }
+    // Esc: cancels a row's drag, else ends editing, else gives the keys back to the video.
+    tab-focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if root.drag-from >= 0 {
+                    root.drag-reset();
+                    root.drag-dropped = true;
+                } else if LoopBridge.editing {
+                    LoopBridge.finish();
+                } else {
+                    VestraFocus.release();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            padding: 10px;
+            padding-top: 4px;
+            spacing: 6px;
+
+            // ------------------------------------------------------------ the point editor
+            HorizontalLayout {
+                spacing: 6px;
+                Heading {
+                    // TRANSLATORS: the editor's heading while a listed segment is being edited ("Edit segment 2").
+                    text: LoopBridge.editing ? @tr("Edit segment {}", LoopBridge.edit-number) : @tr("New segment");
+                    horizontal-stretch: 1;
+                }
+            }
+            timeline := MiniTimeline { }
+            PointRow {
+                letter: "A";
+                point: "a";
+                value: timeline.dragged == "a" ? timeline.dragged-text : LoopBridge.point-a;
+                // TRANSLATORS: the button that sets the segment's start point A at the current position.
+                set-text: @tr("Set A here");
+                set-tip: @tr("Set Segment Start (A)");
+                set-key: LoopBridge.keys.seta;
+                clear-tip: @tr("Clear Segment Start (A)");
+                clear-key: LoopBridge.keys.cleara;
+                back-tip: @tr("Start 0.1 s earlier");
+                forward-tip: @tr("Start 0.1 s later");
+                closed => { root.field-closed(); }
+            }
+            PointRow {
+                letter: "B";
+                point: "b";
+                value: timeline.dragged == "b" ? timeline.dragged-text : LoopBridge.point-b;
+                // TRANSLATORS: the button that sets the segment's end point B at the current position.
+                set-text: @tr("Set B here");
+                set-tip: @tr("Set Segment End (B)");
+                set-key: LoopBridge.keys.setb;
+                clear-tip: @tr("Clear Segment End (B)");
+                clear-key: LoopBridge.keys.clearb;
+                back-tip: @tr("End 0.1 s earlier");
+                forward-tip: @tr("End 0.1 s later");
+                closed => { root.field-closed(); }
+            }
+            // Directly under the B row, in line with the rows' left edge.
+            HorizontalLayout {
+                alignment: start;
+                if !LoopBridge.editing: PrimaryBtn {
+                    // TRANSLATORS: adds the drafted A-B segment to the list.
+                    text: @tr("Add segment");
+                    key: LoopBridge.keys.add;
+                    enabled: LoopBridge.can-add;
+                    tip: LoopBridge.can-add ? @tr("Add this segment to the end of the list")
+                        : !LoopBridge.usable ? @tr("Open a video to mark segments")
+                        : LoopBridge.full ? @tr("A video can have up to {} segments", LoopBridge.max-segments)
+                        : @tr("Set A and B first");
+                    clicked => { LoopBridge.add(); }
+                }
+                if LoopBridge.editing: PrimaryBtn {
+                    // TRANSLATORS: ends editing a listed segment; the editor drafts a new one again.
+                    text: @tr("Done");
+                    tip: @tr("Stop editing this segment (Esc)");
+                    clicked => {
+                        LoopBridge.finish();
+                        // The keys go back to the video (an Esc then is the player's, not the tab's).
+                        VestraFocus.release();
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------ playing the segments
+            Heading { text: @tr("Segments"); }
+            HorizontalLayout {
+                spacing: 6px;
+                ToolTipArea {
+                    horizontal-stretch: 0;
+                    text: @tr("Play the active segments one after another");
+                    keys: [{ key: LoopBridge.keys.toggle, text: "" }];
+                    play-switch := Switch {
+                        text: "";
+                        checked: LoopBridge.on;
+                        // The plugin owns the state: ask, and show the plugin's answer again.
+                        toggled => {
+                            LoopBridge.set-on(self.checked);
+                            self.checked = LoopBridge.on;
+                        }
+                    }
+                }
+                Line {
+                    // TRANSLATORS: the switch that plays the segments in order.
+                    text: @tr("Play segments");
+                    color: Theme.text;
+                    tip: @tr("Play the active segments one after another");
+                }
+                Check {
+                    // TRANSLATORS: after the last segment, start again from the first.
+                    text: @tr("Repeat all");
+                    self-toggle: false;
+                    checked: LoopBridge.repeat-all;
+                    horizontal-stretch: 0;
+                    toggled(value) => { LoopBridge.set-repeat-all(value); }
+                }
+            }
+            // Wraps (it may need two lines in a narrow sidebar), never cut.
+            if LoopBridge.no-enabled: Text {
+                text: LoopBridge.rows.length == 0 ? @tr("Play segments is on: add a segment and it plays at once")
+                    : @tr("No active segments: click an eye to play one");
+                color: Theme.accent;
+                font-size: Theme.font-body;
+                wrap: word-wrap;
+            }
+            // The list in an inset well.
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: Theme.form-row-gap * 3;
+                background: Theme.bg-list;
+                border-width: 1px;
+                border-color: Theme.line;
+                border-radius: Theme.radius-control;
+                clip: true;
+                if LoopBridge.rows.length == 0: Text {
+                    x: 10px;
+                    y: 8px;
+                    width: parent.width - 20px;
+                    text: LoopBridge.usable ? @tr("No segments yet. Play to where a segment should start and press Set A here.")
+                        : @tr("Open a video to mark segments");
+                    color: Theme.text-dim;
+                    font-size: Theme.font-body;
+                    wrap: word-wrap;
+                }
+                ListView {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    for row[i] in LoopBridge.rows: SegmentItem {
+                        entry: row;
+                        dragging: root.drag-from == i && root.drag-to >= 0;
+                        line-above: root.drag-from >= 0 && root.drag-to == i && root.drag-to < root.drag-from;
+                        line-below: root.drag-from >= 0 && root.drag-to == i && root.drag-to > root.drag-from;
+                        pending: root.pending-row == row.id;
+                        pressed => {
+                            if root.pending-row != row.id { root.pending-row = -1; }
+                            tab-focus.focus();
+                        }
+                        single => {
+                            if !root.double-seen { root.pending-row = row.id; }
+                        }
+                        double => {
+                            root.double-seen = true;
+                            root.pending-row = -1;
+                            // Playing a row ends its editing (the plugin does it, also when the selection is still
+                            // on its way there): a double click plays.
+                            LoopBridge.seek-to(row.id);
+                            VestraFocus.release();
+                        }
+                        drag-moved(moved) => { root.drag-move(i, moved); }
+                        drag-ended => { root.drag-end(); }
+                        drag-cancelled => { root.drag-cancel(); }
+                    }
+                }
+            }
+        }
+    }
+}

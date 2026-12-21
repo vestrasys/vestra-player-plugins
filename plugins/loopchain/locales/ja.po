@@ -1,0 +1,378 @@
+# Machine translation by the plugin's author (a language model), 2026-12-20; not reviewed.
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: main.ts:384
+msgid "Start point (A)"
+msgstr "開始点 (A)"
+
+#: main.ts:390
+msgid "End point (B)"
+msgstr "終了点 (B)"
+
+#: main.ts:411 ui/tab.slint:857
+#, x-machine
+msgid "Segment {}"
+msgstr "区間 {}"
+
+#: main.ts:412
+#, x-machine
+msgid "Segment {} (off)"
+msgstr "区間 {}（オフ）"
+
+#: main.ts:888
+#, x-machine
+msgid "Play Segments: On"
+msgstr "区間を再生：オン"
+
+#: main.ts:888
+#, x-machine
+msgid "Play Segments: Off"
+msgstr "区間を再生：オフ"
+
+#: main.ts:894
+#, x-machine
+msgid "Repeat All: On"
+msgstr "すべてリピート：オン"
+
+#: main.ts:894
+#, x-machine
+msgid "Repeat All: Off"
+msgstr "すべてリピート：オフ"
+
+#: main.ts:989 ui/tab.slint:624
+msgid "B must be at least {} s after A"
+msgstr "B は A より {} 秒以上後にしてください"
+
+#: main.ts:991 ui/tab.slint:625
+msgid "A must be at least {} s before B"
+msgstr "A は B より {} 秒以上前にしてください"
+
+#: main.ts:993
+msgid "A was at or after B, so B was cleared"
+msgstr "A が B と同じか後ろだったため、B を消去しました"
+
+#: main.ts:994 ui/tab.slint:626
+msgid "Type a time like 1:15.5"
+msgstr "1:15.5 のように時間を入力してください"
+
+#: main.ts:995 ui/tab.slint:627
+msgid "Type a time inside the video, like 1:15.5"
+msgstr "動画の範囲内の時間を 1:15.5 のように入力してください"
+
+#: main.ts:1003 main.ts:1095 main.ts:1295 main.ts:1304 main.ts:1313 main.ts:1341 main.ts:1350 ui/tab.slint:602 ui/tab.slint:1273 ui/tab.slint:1345
+#, x-machine
+msgid "Open a video to mark segments"
+msgstr "区間を指定するには動画を開いてください"
+
+#: main.ts:1083 main.ts:1099 main.ts:1319 ui/tab.slint:1274
+#, x-machine
+msgid "A video can have up to {} segments"
+msgstr "1 本の動画に指定できる区間は {} 個までです"
+
+#: main.ts:1097 main.ts:1313
+msgid "Click Done to finish editing first"
+msgstr "先に「完了」で編集を終えてください"
+
+#: main.ts:1098 main.ts:1313 ui/tab.slint:1275
+msgid "Set A and B first"
+msgstr "先に A と B を設定してください"
+
+#: main.ts:1114
+#, x-machine
+msgid "Segment {} added: {} – {}"
+msgstr "区間 {} を追加：{} – {}"
+
+#: main.ts:1205
+#, x-machine
+msgid "Segment {} deleted"
+msgstr "区間 {} を削除しました"
+
+#: main.ts:1206
+#, x-machine
+msgid "Undo"
+msgstr "元に戻す"
+
+#: main.ts:1273
+#, x-machine
+msgid "Play Segments"
+msgstr "区間を再生"
+
+#: main.ts:1274 main.ts:1282 main.ts:1292 main.ts:1301 main.ts:1310 main.ts:1338 main.ts:1347 main.ts:1356 main.ts:1426 main.ts:1433 main.ts:1441 main.ts:1455 manifest.json
+#, x-machine
+msgid "Loop Chain"
+msgstr "Loop Chain"
+
+#: main.ts:1281
+#, x-machine
+msgid "Repeat All"
+msgstr "すべてリピート"
+
+#: main.ts:1291 ui/tab.slint:1242
+msgid "Set Segment Start (A)"
+msgstr "区間の開始を設定 (A)"
+
+#: main.ts:1300 ui/tab.slint:1256
+msgid "Set Segment End (B)"
+msgstr "区間の終了を設定 (B)"
+
+#: main.ts:1309
+msgid "Add Segment"
+msgstr "区間を追加"
+
+#: main.ts:1337 ui/tab.slint:1244
+msgid "Clear Segment Start (A)"
+msgstr "区間の開始を消去 (A)"
+
+#: main.ts:1341 main.ts:1350
+msgid "A segment being edited keeps both points"
+msgstr "編集中の区間は両方の点を保ちます"
+
+#: main.ts:1341 main.ts:1350
+msgid "No start point set"
+msgstr "開始点が設定されていません"
+
+#: main.ts:1341 main.ts:1350
+msgid "No end point set"
+msgstr "終了点が設定されていません"
+
+#: main.ts:1346 ui/tab.slint:1258
+msgid "Clear Segment End (B)"
+msgstr "区間の終了を消去 (B)"
+
+#: main.ts:1355
+#, x-machine
+msgid "Undo Delete Segment"
+msgstr "区間の削除を元に戻す"
+
+#: main.ts:1359
+msgid "No segment deleted"
+msgstr "削除した区間はありません"
+
+#: main.ts:1425
+#, x-machine
+msgid "Play This Segment"
+msgstr "この区間を再生"
+
+#: main.ts:1432
+#, x-machine
+msgid "Segment Active"
+msgstr "区間を有効にする"
+
+#: main.ts:1440
+#, x-machine
+msgid "Delete Segment"
+msgstr "区間を削除"
+
+#: main.ts:1450
+#, x-machine
+msgid "Loops"
+msgstr "リピート"
+
+#: main.ts:1454
+#, x-machine
+msgid "Loops Tab"
+msgstr "リピートタブ"
+
+#: manifest.json
+#, x-machine
+msgid "Mark several A-B segments of a video and play them one after another, again and again if you like"
+msgstr "動画の A-B 区間を複数指定して順番に再生。何度でも繰り返せます"
+
+#: manifest.json
+msgid ""
+"Loop Chain plays the parts of a video you choose, in the order you choose: practise a dance routine or a guitar solo section by section, drill the hard lines of a lesson, or watch only the scenes you care about. In the Loops tab, Set A here and Set B here mark a segment at the playing position, fine-tuned by typing or 0.1 s steps, and Add segment puts it in the list; click a row to edit it the same way, drag rows to reorder them, and switch a segment off without deleting it. With Play segments on, the player jumps from the end of each segment to the start of the next; Repeat all starts again from the first one, otherwise playback pauses after the last. The seek bar shows the segments, and they are saved for each video and come back when you open it again.\n"
+"→ Sidebar: Loops tab"
+msgstr ""
+"Loop Chain は、選んだ動画の部分を選んだ順に再生します。ダンスの振り付けやギターソロを区間ごとに練習したり、レッスンの難しい箇所を繰り返したり、見たい場面だけを見たりできます。「リピート」タブで「ここを A に」「ここを B に」を押すと再生位置で区間を指定でき、入力や 0.1 秒刻みで微調整して「区間を追加」でリストに入れます。行をクリックすると同じ方法で編集でき、行のドラッグでの並べ替え、削除せずにオフにすることもできます。「区間を再生」がオンのとき、プレーヤーは各区間の終わりから次の区間の始まりへジャンプします。「すべてリピート」で最初の区間に戻り、オフなら最後の区間のあとで一時停止します。シークバーに区間が表示され、動画ごとに保存されて、次に開いたときに戻ります。\n"
+"→ サイドバー：「リピート」タブ"
+
+#: manifest.json
+#, x-machine
+msgid "playback"
+msgstr "再生"
+
+#: manifest.json
+#, x-machine
+msgid "loop"
+msgstr "ループ"
+
+#: manifest.json
+#, x-machine
+msgid "practice"
+msgstr "練習"
+
+#: manifest.json
+#, x-machine
+msgid "a-b repeat"
+msgstr "A-B リピート"
+
+#: ui/tab.slint:346
+msgid "hold to repeat"
+msgstr "長押しで連続"
+
+#: ui/tab.slint:614 ui/tab.slint:657
+msgid "at the current position"
+msgstr "現在の位置"
+
+#: ui/tab.slint:623
+msgid "Start point"
+msgstr "開始点"
+
+#: ui/tab.slint:623
+msgid "End point"
+msgstr "終了点"
+
+#: ui/tab.slint:628
+msgid "click: type a time"
+msgstr "クリック：時間を入力"
+
+#. a short button: move this point of the segment being edited to the current position.
+#: ui/tab.slint:653
+msgid "Here"
+msgstr "ここ"
+
+#: ui/tab.slint:850
+msgid "The player's A-B loop is on; the segments play again once it is cleared"
+msgstr "プレーヤーの A-B リピートがオンです。解除すると区間の再生に戻ります"
+
+#: ui/tab.slint:851
+msgid "The segment playing"
+msgstr "再生中の区間"
+
+#. at the top right of the small timeline while the player's own A-B loop holds playback.
+#: ui/tab.slint:856
+msgid "Waiting: A-B loop is on"
+msgstr "待機中：A-B リピート"
+
+#: ui/tab.slint:872
+msgid "Zoomed in on the segment being edited; Done shows the whole video again"
+msgstr "編集中の区間を拡大表示しています。「完了」で動画全体に戻ります"
+
+#. the part of the video the small timeline shows while it is zoomed ("1:02.0 – 1:22.0").
+#: ui/tab.slint:877 ui/tab.slint:1086
+msgid "{} – {}"
+msgstr "{} – {}"
+
+#. a segment's length in seconds ("5.0 s").
+#: ui/tab.slint:1098
+msgid "{} s"
+msgstr "{} 秒"
+
+#: ui/tab.slint:1110
+msgid "Active: click to skip this segment"
+msgstr "オン：クリックでこの区間を飛ばします"
+
+#: ui/tab.slint:1110
+msgid "Skipped: click to play this segment again"
+msgstr "オフ：クリックでこの区間を再び再生します"
+
+#: ui/tab.slint:1111
+#, x-machine
+msgid "Deactivate"
+msgstr "オフにする"
+
+#: ui/tab.slint:1111
+#, x-machine
+msgid "Activate"
+msgstr "オンにする"
+
+#: ui/tab.slint:1122
+msgid "Delete segment"
+msgstr "区間を削除"
+
+#: ui/tab.slint:1123
+#, x-machine
+msgid "Delete"
+msgstr "削除"
+
+#. the editor's heading while a listed segment is being edited ("Edit segment 2").
+#: ui/tab.slint:1231
+msgid "Edit segment {}"
+msgstr "区間 {} を編集"
+
+#. the editor's heading while a listed segment is being edited ("Edit segment 2").
+#: ui/tab.slint:1231
+msgid "New segment"
+msgstr "新しい区間"
+
+#. the button that sets the segment's start point A at the current position.
+#: ui/tab.slint:1241
+msgid "Set A here"
+msgstr "ここを A に"
+
+#: ui/tab.slint:1246
+msgid "Start 0.1 s earlier"
+msgstr "開始を 0.1 秒前へ"
+
+#: ui/tab.slint:1247
+msgid "Start 0.1 s later"
+msgstr "開始を 0.1 秒後へ"
+
+#. the button that sets the segment's end point B at the current position.
+#: ui/tab.slint:1255
+msgid "Set B here"
+msgstr "ここを B に"
+
+#: ui/tab.slint:1260
+msgid "End 0.1 s earlier"
+msgstr "終了を 0.1 秒前へ"
+
+#: ui/tab.slint:1261
+msgid "End 0.1 s later"
+msgstr "終了を 0.1 秒後へ"
+
+#. adds the drafted A-B segment to the list.
+#: ui/tab.slint:1269
+msgid "Add segment"
+msgstr "区間を追加"
+
+#: ui/tab.slint:1272
+msgid "Add this segment to the end of the list"
+msgstr "この区間をリストの最後に追加"
+
+#. ends editing a listed segment; the editor drafts a new one again.
+#: ui/tab.slint:1280
+msgid "Done"
+msgstr "完了"
+
+#: ui/tab.slint:1281
+msgid "Stop editing this segment (Esc)"
+msgstr "この区間の編集を終える (Esc)"
+
+#: ui/tab.slint:1291
+msgid "Segments"
+msgstr "区間"
+
+#: ui/tab.slint:1296 ui/tab.slint:1312
+#, x-machine
+msgid "Play the active segments one after another"
+msgstr "オンの区間を順番に再生"
+
+#. the switch that plays the segments in order.
+#: ui/tab.slint:1310
+#, x-machine
+msgid "Play segments"
+msgstr "区間を再生"
+
+#. after the last segment, start again from the first.
+#: ui/tab.slint:1316
+#, x-machine
+msgid "Repeat all"
+msgstr "すべてリピート"
+
+#: ui/tab.slint:1325
+msgid "Play segments is on: add a segment and it plays at once"
+msgstr "「区間を再生」はオンです。区間を追加するとすぐに再生されます"
+
+#: ui/tab.slint:1326
+msgid "No active segments: click an eye to play one"
+msgstr "オンの区間がありません。目のアイコンをクリックすると再生されます"
+
+#: ui/tab.slint:1344
+msgid "No segments yet. Play to where a segment should start and press Set A here."
+msgstr "まだ区間はありません。区間を始めたい位置まで再生して「ここを A に」を押してください。"
