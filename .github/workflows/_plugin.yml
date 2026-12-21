@@ -1,15 +1,20 @@
 name: Plugin
 
-# Reusable (ci.yml, publish.yml, weekly.yml): one plugin's strict type
-# check (its .slint files compiled), tests and package, on Ubuntu, Windows
-# and macOS with Node 26 (the player's Node; @vestra-player/sdk 1.5 needs
-# >=26). No secrets, read-only token.
+# Reusable (ci.yml, publish.yml, weekly.yml): for each plugin of one batch,
+# its strict type check (its .slint files compiled), tests and package, on
+# Ubuntu, Windows and macOS with Node 26 (the player's Node;
+# @vestra-player/sdk 1.5 needs >=26). No secrets, read-only token.
+#
+# A batch, because GitHub allows 256 jobs per matrix: the caller's matrix is
+# the batches, the one here plugins × systems (scripts/lib/batches.mjs).
 
 on:
   workflow_call:
     inputs:
-      plugin:
-        description: Directory name under plugins/.
+      plugins:
+        description: >-
+          JSON array of directory names under plugins/, one batch of
+          scripts/lib/batches.mjs (at most 85: 256 jobs / 3 systems).
         type: string
         required: true
       sdk:
@@ -28,10 +33,12 @@ permissions: {}
 
 jobs:
   plugin:
-    name: ${{ inputs.plugin }} (${{ matrix.os }}, node ${{ matrix.node }})
+    name: ${{ matrix.plugin }} (${{ matrix.os }}, node ${{ matrix.node }})
     strategy:
       fail-fast: false
       matrix:
+        plugin: ${{ fromJSON(inputs.plugins) }}
+        # Another system or Node version: lower BATCH in scripts/lib/batches.mjs.
         os: [ubuntu-latest, windows-latest, macos-latest]
         # The Node the player ships and the SDK requires (engines >=26).
         node: ["26"]
@@ -43,7 +50,7 @@ jobs:
       run:
         shell: bash
     env:
-      PLUGIN: ${{ inputs.plugin }}
+      PLUGIN: ${{ matrix.plugin }}
       SDK: ${{ inputs.sdk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

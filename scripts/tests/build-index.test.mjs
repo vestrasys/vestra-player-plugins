@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { buildIndex } from "../lib/build.mjs";
+import { buildIndex, newPlugins, readHosted } from "../lib/build.mjs";
 import {
   indexProblems,
   loadPrevious,
@@ -340,6 +340,41 @@ test("a release missing from the index (signing failed) is recovered, not rebuil
     ).problems.join(),
     /does not match the released/,
   );
+});
+
+test("newPlugins: what the build packs; an untested one stops it before packing", async () => {
+  const root = await repository();
+  const first = await build(root);
+  const released = releases.fixture({
+    "someone.demo-v1.1.0": { published: NOW, size: 7, sha256: "a".repeat(64) },
+  });
+  for (const [previous, provider, expected] of [
+    [null, releases.fixture({}), ["demo"]],
+    // Released, but signing or deploying the index failed.
+    [null, released, []],
+    [first.index, released, []],
+    // In the signed index, its Release deleted: kept, never packed again.
+    [first.index, releases.fixture({}), []],
+  ]) {
+    const found = await newPlugins(await readHosted(root), previous, provider);
+    const tested = found.map(({ name }) => name);
+    assert.deepEqual(tested, expected);
+    const { packed } = await build(root, {
+      previous,
+      releases: provider,
+      tested,
+    });
+    assert.deepEqual(
+      packed.map(({ id }) => id),
+      expected.map((name) => `someone.${name}`),
+    );
+  }
+  let packs = 0;
+  await assert.rejects(
+    build(root, { tested: ["other"], pack: async () => packs++ }),
+    /not tested in this run, so not packed: plugins\/demo/,
+  );
+  assert.equal(packs, 0);
 });
 
 test("revoked.json is copied unchanged; an invalid one stops the build", async () => {

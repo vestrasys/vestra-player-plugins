@@ -8,6 +8,10 @@ name: CI
 #            └──▶ index-dryrun ────────┤
 #   dependency-review (pull requests) ─┘
 #
+# `plugin × N`: the plugins changed in the pull request or the push, on main
+# too; all of them when a shared file changed (scripts/ci-plugins.mjs) and on
+# a manual run. weekly.yml tests every plugin.
+#
 # `ci-ok` is the one required check: it fails when any job failed or was
 # cancelled; a skipped job (no plugin changed) counts as passed. Pull
 # requests from forks run here without secrets (pull_request, never
@@ -22,9 +26,12 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  # Keep every run on main; newer pushes replace older runs elsewhere.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A newer push replaces the older run, except on main: there each run tests
+  # only its own push, so none may be dropped. A group of its own per run,
+  # because a shared one cancels the waiting run when another arrives, even
+  # without cancel-in-progress.
+  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.run_id) || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -33,7 +40,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      plugins: ${{ steps.plugins.outputs.plugins }}
+      batches: ${{ steps.plugins.outputs.batches }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,36 +49,32 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
-      # Every plugin on a manual run and on main; otherwise those changed
-      # against the pull request's base or the commit before the push.
+      # Against the pull request's base or the commit before the push. A
+      # manual run has neither: every plugin.
       - id: plugins
         env:
-          ALL: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [[ "$ALL" == true ]]; then
-            node scripts/ci-plugins.mjs --all
-          else
-            node scripts/ci-plugins.mjs --base "$BASE"
-          fi
+        run: node scripts/ci-plugins.mjs --base "$BASE"
 
   static:
     permissions:
       contents: read
     uses: ./.github/workflows/_static.yml
 
+  # One matrix entry per batch of plugins (scripts/lib/batches.mjs).
   plugin:
+    name: plugin
     needs: [changes, static]
-    if: needs.changes.outputs.plugins != '[]'
+    if: needs.changes.outputs.batches != '[]'
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.changes.outputs.plugins) }}
+        plugins: ${{ fromJSON(needs.changes.outputs.batches) }}
     permissions:
       contents: read
     uses: ./.github/workflows/_plugin.yml
     with:
-      plugin: ${{ matrix.plugin }}
+      plugins: ${{ toJSON(matrix.plugins) }}
 
   index-dryrun:
     needs: static
