@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      plugins: ${{ steps.plugins.outputs.plugins }}
+      batches: ${{ steps.plugins.outputs.batches }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,17 +34,19 @@ jobs:
       - id: plugins
         run: node scripts/ci-plugins.mjs --all
 
+  # One matrix entry per batch of plugins (scripts/lib/batches.mjs).
   plugin:
+    name: plugin
     needs: plugins
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.plugins.outputs.plugins) }}
+        plugins: ${{ fromJSON(needs.plugins.outputs.batches) }}
     permissions:
       contents: read
     uses: ./.github/workflows/_plugin.yml
     with:
-      plugin: ${{ matrix.plugin }}
+      plugins: ${{ toJSON(matrix.plugins) }}
       sdk: latest
 
   # Advisories published since the last change: the same lockfile scan as

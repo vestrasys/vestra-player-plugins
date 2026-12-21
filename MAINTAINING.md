@@ -47,7 +47,7 @@ scripts/          plugin.mjs (runs the SDK's vestra-plugin CLI), plugin-deps.mjs
                   lib/dependencies.mjs (npm dependencies of plugins), lib/file-licenses.mjs
                   (licenses of plugin files, LGPL shaders), check-boundaries.mjs,
                   check-portability.mjs, check-registry.mjs, the CI helpers
-                  ci-plugins.mjs, check-package.mjs and verify-shader-sources.mjs, and the publishing scripts:
+                  ci-plugins.mjs, lib/batches.mjs, check-package.mjs and verify-shader-sources.mjs, and the publishing scripts:
                   query-releases.mjs, build-index.mjs, publish-releases.mjs,
                   sign-index.mjs, verify-index.mjs, generate-signing-key.mjs
 .github/workflows ci.yml (checks), publish.yml (Releases, index, Pages),
@@ -289,7 +289,10 @@ reusable workflow:
   before the push), the script tests, typos, actionlint and zizmor, the
   semgrep rule samples, and osv-scanner over every lockfile
   ([Security review](#security-review)).
-- [`_plugin.yml`](.github/workflows/_plugin.yml), one plugin: its npm
+- [`_plugin.yml`](.github/workflows/_plugin.yml), for each plugin of a batch
+  (GitHub allows 256 jobs per matrix, so `scripts/lib/batches.mjs` splits the
+  list to keep each matrix within that; whether GitHub also limits the total
+  of nested matrices is unverified): its npm
   dependencies ([rules](#npm-dependencies)), strict type check, tests,
   `vestra-plugin pack` (every CLI command validates `manifest.json`), then
   `scripts/check-package.mjs` reads the `.vxp` and checks its manifest,
@@ -326,16 +329,22 @@ dependency-review (pull requests) ─┘
 ```
 
 `changes` (`scripts/ci-plugins.mjs`) lists the plugins with changed files,
-or every plugin on `main`, on a manual run, for a new branch, and when a
-shared file (package.json, the lock file, tsconfig.json, the plugin CLI
+on `main` those of the push,
+or every plugin on a manual run, for a new branch, and when a
+shared file (package.json, the lock file, tsconfig.json, .gitattributes, the plugin CLI
 wrapper, the npm dependency rules, the plugin workflows) changed. `ci-ok` is the one check to require
 in branch protection: it fails when any job failed or was cancelled; a
 skipped job (no plugin changed) counts as passed.
 
+A plugin broken by one push to `main` is not tested again by later pushes
+that do not touch it. So look at every red run on `main`, even when the next
+one is green.
+
 [`weekly.yml`](.github/workflows/weekly.yml) (Mondays and on demand) runs
 `_plugin.yml` for every plugin with `@vestra-player/sdk@latest` installed
 over the locked version in the job (never committed), to find SDK changes
-that break a plugin early.
+that break a plugin early. It is the only regular run that
+always tests every plugin.
 
 Hardening: every workflow has `permissions: {}` at the top and grants the
 minimum per job; actions are pinned by commit SHA with the version in a
@@ -616,13 +625,19 @@ delisted without a revocation).
 Every push to `main` runs [`publish.yml`](.github/workflows/publish.yml):
 
 ```text
-plugins ──▶ static ──┬──▶ plugin × N ──┬──▶ build ──▶ release-and-sign ──┬──▶ attest
-                     └─────────────────┘                                 └──▶ deploy
+plugins ──┬──▶ plugin × N ──┬──▶ build ──▶ release-and-sign ──┬──▶ attest
+static ───┴─────────────────┘                                 └──▶ deploy
 ```
 
 0. **plugins, static, plugin × N**: the same reusable checks as `ci.yml`,
-   for every plugin, without the npm cache. Nothing is built for release
-   unless they pass.
+   without the npm cache, for the plugins whose version has no Release yet
+   (`build-index.mjs --list-new`, the build's own selection). It does not
+   look at what the push changed, so the next run catches up a version whose
+   publish failed; until that version passes its tests or is reverted, no
+   publish goes through. Without a new version `plugin` is skipped and the
+   index is still rebuilt, signed and deployed. Nothing is built for release
+   unless the checks pass, and `build` refuses to pack a new version that
+   was not tested in the run.
 1. **build** (no secrets, no token while plugin code runs): `npm ci`, packs every plugin whose version has no Release yet with
    `vestra-plugin pack`; writes the unsigned `index.json` and the store
    assets. A version that is already released is never released again (it

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * The plugins CI tests (ci.yml `changes`, publish.yml, weekly.yml): prints a
- * JSON array of plugin directory names, and with GITHUB_OUTPUT set also
- * writes `plugins=<that array>` to it.
+ * The plugins that ci.yml (`changes`) and weekly.yml test: prints a JSON
+ * array of batches, each an array of plugin directory names
+ * (scripts/lib/batches.mjs), and with GITHUB_OUTPUT set also writes
+ * `batches=<that array>` to it. publish.yml tests the plugins it is about to
+ * release instead: scripts/build-index.mjs --list-new.
  *
  *   node scripts/ci-plugins.mjs --all
  *   node scripts/ci-plugins.mjs --base <commit>
@@ -10,14 +12,15 @@
  * --all     every directory under plugins/ with a manifest.json
  * --base    the plugins with a changed file between <commit> and HEAD, or
  *           every plugin when a shared file changed (package.json, the lock
- *           file, tsconfig.json, the plugin CLI wrapper, the npm
- *           dependency rules, the plugin workflows). A missing, all-zero or unknown base (a new branch,
- *           a force push) means every plugin. Removed plugins are not listed.
+ *           file, tsconfig.json, .gitattributes, the plugin CLI wrapper, the
+ *           npm dependency rules, the plugin workflows). A missing, all-zero or
+ *           unknown base (a manual run, a new branch, a force push) means
+ *           every plugin. Removed plugins are not listed.
  */
 import { spawnSync } from "node:child_process";
-import { appendFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { writeBatches } from "./lib/batches.mjs";
 import { plugins } from "./plugins.mjs";
 
 /** A change to any of these can break every plugin. */
@@ -25,6 +28,8 @@ const SHARED = [
   "package.json",
   "package-lock.json",
   "tsconfig.json",
+  // Decides the bytes of the shader files that packages contain.
+  ".gitattributes",
   "scripts/plugin.mjs",
   "scripts/plugins.mjs",
   "scripts/plugin-deps.mjs",
@@ -33,6 +38,7 @@ const SHARED = [
   "scripts/verify-shader-sources.mjs",
   "scripts/lib/bundle.mjs",
   "scripts/ci-plugins.mjs",
+  "scripts/lib/batches.mjs",
   "scripts/check-package.mjs",
   ".github/workflows/ci.yml",
   ".github/workflows/_plugin.yml",
@@ -76,7 +82,4 @@ if (!values.all) {
   }
 }
 
-const json = JSON.stringify(selected);
-console.log(`plugins (${reason}): ${json}`);
-if (process.env.GITHUB_OUTPUT)
-  await appendFile(process.env.GITHUB_OUTPUT, `plugins=${json}\n`);
+await writeBatches(selected, reason);

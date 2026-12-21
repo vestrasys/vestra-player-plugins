@@ -5,7 +5,8 @@
  *
  *   node scripts/build-index.mjs --out <dir> [--repo owner/name] [--pages-url <url>]
  *                                [--previous <url|dir>] [--releases <releases.json>]
- *                                [--keys <dir>]
+ *                                [--keys <dir>] [--tested <batches>]
+ *   node scripts/build-index.mjs --list-new [--releases <releases.json>] [...]
  *   node scripts/build-index.mjs --dry-run [--out <dir>] [...]
  *
  * --repo       default GITHUB_REPOSITORY, else package.json's repository
@@ -18,6 +19,12 @@
  *              scripts/query-releases.mjs writes, instead of asking the GitHub
  *              API (which uses GH_TOKEN or GITHUB_TOKEN when set). CI uses
  *              the file, so this step, which runs plugin builds, has no token.
+ * --list-new   build nothing: print the plugins the build would pack as new
+ *              versions, in the batches that publish.yml tests
+ *              (scripts/lib/batches.mjs; GITHUB_OUTPUT as in ci-plugins.mjs).
+ *              Reads manifests only, runs no plugin code, needs no npm ci.
+ * --tested     what --list-new wrote before the tests: the build fails before
+ *              packing anything when a new version's plugin is not in it.
  * --dry-run    no network: no previous index unless --previous names a
  *              directory, no releases unless --releases is given; --out
  *              defaults to a new temporary directory. Prints the index.
@@ -28,7 +35,8 @@ import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { buildIndex } from "./lib/build.mjs";
+import { writeBatches } from "./lib/batches.mjs";
+import { buildIndex, newPlugins, readHosted } from "./lib/build.mjs";
 import {
   loadPrevious,
   releases,
@@ -47,6 +55,8 @@ const { values } = parseArgs({
     previous: { type: "string" },
     releases: { type: "string" },
     keys: { type: "string" },
+    "list-new": { type: "boolean", default: false },
+    tested: { type: "string" },
     "dry-run": { type: "boolean", default: false },
   },
 });
@@ -63,15 +73,8 @@ try {
     repo: values.repo ?? process.env.GITHUB_REPOSITORY ?? fromPackage,
     pagesUrl: values["pages-url"],
   });
-  if (!values.out && !dryRun) throw new Error("--out <dir> is required");
-  const out = resolve(
-    values.out ?? (await mkdtemp(join(tmpdir(), "vestra-index-dry-run-"))),
-  );
-  try {
-    if ((await readdir(out)).length) throw new Error(`${out} is not empty`);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+  if (!values.out && !dryRun && !values["list-new"])
+    throw new Error("--out <dir> is required");
 
   const provider = values.releases
     ? await releasesFromFile(values.releases)
@@ -93,6 +96,23 @@ try {
       : "previous index: none (first publish)",
   );
 
+  if (values["list-new"]) {
+    const found = await newPlugins(await readHosted(root), previous, provider);
+    await writeBatches(
+      found.map(({ name }) => name),
+      "versions not released yet",
+    );
+    process.exit(0);
+  }
+
+  const out = resolve(
+    values.out ?? (await mkdtemp(join(tmpdir(), "vestra-index-dry-run-"))),
+  );
+  try {
+    if ((await readdir(out)).length) throw new Error(`${out} is not empty`);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const { index, packed } = await buildIndex({
     root,
     out,
@@ -100,6 +120,8 @@ try {
     pagesUrl,
     previous,
     releases: provider,
+    tested:
+      values.tested === undefined ? null : JSON.parse(values.tested).flat(),
   });
   await writeFile(join(out, "site/index.json"), serializeIndex(index));
   console.log(

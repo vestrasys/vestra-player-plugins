@@ -187,6 +187,34 @@ function displayFiles(directory, manifest) {
   return files;
 }
 
+/** The plugins hosted in plugins/, valid or an error. */
+export async function readHosted(root) {
+  const { plugins, problems } = await readHostedPlugins(root);
+  if (problems.length) throw new Error(problems.join("\n"));
+  return plugins;
+}
+
+/**
+ * The hosted plugins whose current version is new: neither in the previous
+ * index nor released. The one definition of what a publish packs and
+ * releases (buildIndex), and so of what publish.yml tests first
+ * (build-index.mjs --list-new).
+ */
+export async function newPlugins(hosted, previous, releases) {
+  const found = [];
+  for (const plugin of hosted) {
+    const { id, manifest } = plugin;
+    const listed = previous?.plugins
+      .find((item) => item.id === id)
+      ?.versions.some((entry) => entry.version === manifest.version);
+    if (listed) continue;
+    const { version } = manifest;
+    if (!(await releases.release(tagOf(id, version), assetOf(id, version))))
+      found.push(plugin);
+  }
+  return found;
+}
+
 /**
  * Builds the index. Options:
  *   root          repository root (plugins/, registry/, revoked.json)
@@ -195,6 +223,8 @@ function displayFiles(directory, manifest) {
  *   pagesUrl      Pages base URL with a trailing slash
  *   previous      the previously published index (or null: first publish)
  *   releases      a provider from publishing.mjs `releases`
+ *   tested        names of the plugins tested for this publish (null: not
+ *                 checked); a new version of any other plugin is an error
  *   now           ISO date for new versions' `published`
  *   pack          (directory, id, version, outDirectory) → .vxp path
  *   log           progress lines
@@ -207,6 +237,7 @@ export async function buildIndex({
   pagesUrl,
   previous = null,
   releases,
+  tested = null,
   now = new Date().toISOString(),
   pack = packWithSdk,
   log = console.log,
@@ -220,12 +251,11 @@ export async function buildIndex({
   if (appended.length) throw new Error(appended.join("\n"));
   const registry = await readRegistry(join(root, "registry"));
   if (registry.problems.length) throw new Error(registry.problems.join("\n"));
-  const hosted = await readHostedPlugins(root);
-  if (hosted.problems.length) throw new Error(hosted.problems.join("\n"));
+  const hosted = await readHosted(root);
   // The npm dependency rules before anything is installed or packed; the
   // pack (scripts/plugin.mjs) installs and applies the rest.
   const dependencies = [];
-  for (const { name } of hosted.plugins)
+  for (const { name } of hosted)
     dependencies.push(
       ...(await dependencyProblems(
         join(root, "plugins", name),
@@ -240,6 +270,13 @@ export async function buildIndex({
       `third-party builds are not implemented yet; cannot publish ${registry.entries.map((entry) => entry.id).join(", ")}`,
     );
 
+  const fresh = await newPlugins(hosted, previous, releases);
+  const untested = fresh.filter(({ name }) => tested && !tested.includes(name));
+  if (untested.length)
+    throw new Error(
+      `not tested in this run, so not packed: ${untested.map(({ name }) => `plugins/${name}`).join(", ")}; run the whole workflow again`,
+    );
+
   const site = join(out, "site");
   const releasesDirectory = join(out, "releases");
   await mkdir(site, { recursive: true });
@@ -250,7 +287,8 @@ export async function buildIndex({
   const packed = [];
   const ids = new Set(registry.entries.map((entry) => entry.id.toLowerCase()));
   try {
-    for (const { name, id, manifest } of hosted.plugins) {
+    for (const plugin of hosted) {
+      const { name, id, manifest } = plugin;
       const directory = join(root, "plugins", name);
       const { version } = manifest;
       if (!isVersion(version))
@@ -267,10 +305,10 @@ export async function buildIndex({
       } else {
         const tag = tagOf(id, version);
         const asset = assetOf(id, version);
-        const release = await releases.release(tag, asset);
         let entry;
-        if (release) {
-          if (!release.asset)
+        if (!fresh.includes(plugin)) {
+          const release = await releases.release(tag, asset);
+          if (!release?.asset)
             throw new Error(`release ${tag} exists but has no ${asset}`);
           const { sha256: digest, size } = await assetDigest(release.asset);
           log(

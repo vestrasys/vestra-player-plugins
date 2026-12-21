@@ -165,7 +165,8 @@ npm ci
 npm run check && npm run format:check && npm run boundaries && npm run portability && npm run registry && npm run build && npm test
 ```
 
-CI runs these, the plugin's check, tests and pack on macOS, Windows and
+CI runs these, the check, tests and pack of each plugin the pull request
+changes (of every plugin when it changes a shared file) on macOS, Windows and
 Linux, and some checks the commands above do not include:
 
 - a spelling check ([typos](https://github.com/crate-ci/typos));
@@ -208,7 +209,7 @@ plugin.
 Title it `Add <id>` and fill in the checklist of the pull request template.
 CI must pass (`ci-ok`), and a maintainer reviews the source.
 
-Merging publishes: CI packs the plugin, releases it as `<id>-v<version>`,
+Merging publishes: CI tests the new version once more, packs it, releases it as `<id>-v<version>`,
 adds it to the signed index, and the plugin appears in the store. There is
 no testing channel.
 

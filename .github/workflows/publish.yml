@@ -9,12 +9,28 @@ name: Publish
 # The repository must be public: Releases downloads and Pages of a private
 # repository need authentication or a paid plan.
 #
-#   plugins ─▶ static ─┬─▶ plugin × N ─┬─▶ build ─▶ release-and-sign ─┬─▶ attest
-#                      └───────────────┘                              └─▶ deploy
+#   plugins ─┬─▶ plugin × N ─┬─▶ build ─▶ release-and-sign ─┬─▶ attest
+#   static ──┴───────────────┘                              └─▶ deploy
 #
-# First the same reusable checks as ci.yml (_static.yml, _plugin.yml for
-# every plugin), without the npm cache (a release does not trust a cache
-# that other branches could have written).
+# First the same reusable checks as ci.yml (_static.yml, and _plugin.yml for
+# the plugins about to be released), without the npm cache (a release does
+# not trust a cache that other branches could have written).
+#
+# `plugins` lists the plugins whose version has no Release yet, not those
+# this push changed: a version whose publish failed, or whose run was replaced
+# by a newer one in the queue, is caught up by the next run. It is the build's
+# own selection (scripts/build-index.mjs --list-new), and `build` refuses to
+# pack a new version of any other plugin.
+#
+# A plugin changed without a version bump is therefore not tested here (ci.yml
+# tests it). Its display fields (README, changelog, translations, icon) still
+# go into the signed index; its released package does not change.
+#
+# With no new version `plugin` is skipped, and the rest still runs: a README,
+# changelog, icon or revoked.json change needs a new signed index. A skipped
+# job makes the implicit success() of every job below it false, so each of
+# them states its condition with !cancelled() and the results it needs. Only
+# that skip is accepted; a failed or cancelled job stops the publish.
 #
 # Why build and signing are separate jobs (ecosystem plan 1.6 item 2):
 # - `build` runs code from plugins: npm ci, the plugin builds (a plugin's
@@ -60,7 +76,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      plugins: ${{ steps.plugins.outputs.plugins }}
+      batches: ${{ steps.plugins.outputs.batches }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,8 +84,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
+      # The only step with a token (read-only); this job runs no plugin code.
+      - name: Query existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/query-releases.mjs "$RUNNER_TEMP/releases.json"
       - id: plugins
-        run: node scripts/ci-plugins.mjs --all
+        run: >-
+          node scripts/build-index.mjs --list-new
+          --releases "$RUNNER_TEMP/releases.json"
 
   static:
     permissions:
@@ -78,21 +101,31 @@ jobs:
     with:
       cache: false
 
+  # One matrix entry per batch of plugins (scripts/lib/batches.mjs).
   plugin:
+    name: plugin
     needs: [plugins, static]
+    if: needs.plugins.outputs.batches != '[]'
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.plugins.outputs.plugins) }}
+        plugins: ${{ fromJSON(needs.plugins.outputs.batches) }}
     permissions:
       contents: read
     uses: ./.github/workflows/_plugin.yml
     with:
-      plugin: ${{ matrix.plugin }}
+      plugins: ${{ toJSON(matrix.plugins) }}
       cache: false
 
   build:
-    needs: [static, plugin]
+    needs: [plugins, static, plugin]
+    # `plugin` may be skipped only because there is nothing to test.
+    if: >-
+      ${{ !cancelled()
+      && needs.plugins.result == 'success'
+      && needs.static.result == 'success'
+      && (needs.plugin.result == 'success'
+      || (needs.plugin.result == 'skipped' && needs.plugins.outputs.batches == '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -105,7 +138,8 @@ jobs:
         with:
           node-version: "26"
       # Before any plugin code runs in this job: the only step with a token
-      # (read-only), and it reads manifest.json files only.
+      # (read-only), and it reads manifest.json files only. Asked again here,
+      # so that a rerun of this job alone sees what was released meanwhile.
       - name: Query existing releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,10 +151,13 @@ jobs:
       # installed with --ignore-scripts and checked again first);
       # third-party source builds will run here too, each isolated.
       - name: Build index.json and new packages
+        env:
+          TESTED: ${{ needs.plugins.outputs.batches }}
         run: >-
           node scripts/build-index.mjs
           --out "$RUNNER_TEMP/publish"
           --releases "$RUNNER_TEMP/releases.json"
+          --tested "$TESTED"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: publish
@@ -130,7 +167,7 @@ jobs:
 
   release-and-sign:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: plugins-index
@@ -183,6 +220,7 @@ jobs:
   # release-and-sign checked against the index and released.
   attest:
     needs: release-and-sign
+    if: ${{ !cancelled() && needs.release-and-sign.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -206,6 +244,7 @@ jobs:
 
   deploy:
     needs: release-and-sign
+    if: ${{ !cancelled() && needs.release-and-sign.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
