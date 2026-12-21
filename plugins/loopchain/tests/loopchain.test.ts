@@ -1224,6 +1224,27 @@ test("a refusal by a button loses its red edge after 3 s, and the same reason is
   });
 });
 
+test("a typed refusal after a button's refusal keeps its red edge: the button's timer does not clear it", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    const panel = host.mounted();
+    host.setSource({ position: 10 });
+    await host.command("set-a").run();
+    host.setSource({ position: 10.2 });
+    await host.command("set-b").run();
+    assert.equal(panel.props.invalid, "b");
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    panel.emit("type-point", "b", "abc");
+    await host.settle();
+    assert.deepEqual([panel.props.invalid, editor(host).note], ["b", "format"]);
+    // Past the button's 3 s: the typed refusal is still shown.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await host.settle();
+    assert.deepEqual([panel.props.invalid, editor(host).note], ["b", "format"]);
+    await stop();
+  });
+});
+
 test("a refused point marks its field and is said on the video; closing the field clears the mark", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
@@ -1709,7 +1730,8 @@ test("the tab edits: typed times, a dragged end on the zoomed timeline, reorder,
     panel.emit("type-point", "a", "0:12.5");
     panel.emit("type-point", "b", "nonsense");
     await host.settle(20);
-    assert.equal(editor(host).note, "outside");
+    assert.equal(editor(host).note, "format");
+    assert.equal(host.osd.at(-1), "Type a time like 1:15.5");
     // Segment 2 (30–40 s) zooms the mini timeline to 15–55 s: its middle is 35 s.
     panel.emit("select", two!.id);
     await host.settle(20);

@@ -81,7 +81,7 @@ export global LoopBridge {
     in property <bool> can-add;
     in property <bool> full;
     // The last refusal (or change) of a point, said in its field's tooltip: "b-early", "a-late", "b-cleared",
-    // "outside" or "".
+    // "outside", "format" or "".
     in property <string> note;
     in property <string> min-length: "0.5";
     // The point a refusal concerns (a red edge on its field): "a", "b" or "".
@@ -479,7 +479,7 @@ component EditValue {
         visible: !root.typing;
         border-radius: Theme.radius-control;
         border-width: 1px;
-        border-color: root.invalid || (touch.has-hover && root.enabled) ? Theme.accent : Theme.line;
+        border-color: root.invalid ? Theme.danger : touch.has-hover && root.enabled ? Theme.accent : Theme.line;
         background: Theme.bg-list;
         area := ToolTipArea {
             width: 100%;
@@ -504,7 +504,8 @@ component EditValue {
             }
         }
     }
-    // A refused value: an accent ring around the field, open or closed.
+    // A refused value: a ring in the theme's danger colour around the field, open or closed (the accent would read
+    // as focus).
     Rectangle {
         visible: root.invalid;
         x: -2px;
@@ -513,7 +514,7 @@ component EditValue {
         height: parent.height + 4px;
         border-radius: Theme.radius-control + 2px;
         border-width: 1px;
-        border-color: Theme.accent;
+        border-color: Theme.danger;
     }
     FocusScope {
         visible: root.typing;
@@ -534,7 +535,7 @@ component EditValue {
             height: 100%;
             border-radius: Theme.radius-control;
             border-width: 1px;
-            border-color: Theme.accent;
+            border-color: root.invalid ? Theme.danger : Theme.accent;
             background: Theme.bg-list;
         }
         field := TextInput {
@@ -622,6 +623,7 @@ component PointRow {
             tip: LoopBridge.invalid != root.point ? (root.letter == "A" ? @tr("Start point") : @tr("End point"))
                 : LoopBridge.note == "b-early" ? @tr("B must be at least {} s after A", LoopBridge.min-length)
                 : LoopBridge.note == "a-late" ? @tr("A must be at least {} s before B", LoopBridge.min-length)
+                : LoopBridge.note == "format" ? @tr("Type a time like 1:15.5")
                 : @tr("Type a time inside the video, like 1:15.5");
             tip-detail: @tr("click: type a time");
             apply(text) => { LoopBridge.type-point(root.point, text); }

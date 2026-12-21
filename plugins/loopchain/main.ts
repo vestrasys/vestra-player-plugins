@@ -927,6 +927,12 @@ export default function activate(plugin: Plugin) {
 
   /** Apply what the editor worked out: to the edited segment, or to the draft. */
   function apply(placed: Placed, which: "a" | "b" | null) {
+    // A new result replaces the refusal shown: its timer (a button's refusal fading) goes with it; a typed refusal
+    // stays until its field closes or a point is placed.
+    if (fading) {
+      clearTimeout(fading);
+      fading = null;
+    }
     note = placed.note;
     // A refusal marks its field (a red edge, the reason in its tooltip) and is said on the video too, as a command's
     // reason is; B cleared by an A at or after it is said there as well.
@@ -985,6 +991,7 @@ export default function activate(plugin: Plugin) {
       say(osd.show("A must be at least {} s before B", [MIN_LENGTH]));
     else if (n === "b-cleared")
       say(osd.show("A was at or after B, so B was cleared"));
+    else if (n === "format") say(osd.show("Type a time like 1:15.5"));
     else say(osd.show("Type a time inside the video, like 1:15.5"));
   }
 

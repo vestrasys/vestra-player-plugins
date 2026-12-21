@@ -21,7 +21,8 @@ export interface Points {
  * - `b-cleared`: A was set at or after B, so B was cleared (a draft);
  * - `outside`: a typed time outside the file.
  */
-export type Note = "b-early" | "a-late" | "b-cleared" | "outside";
+/** "format": a typed text that is not a time at all; "outside": a time outside the video. */
+export type Note = "b-early" | "a-late" | "b-cleared" | "outside" | "format";
 
 export interface Placed {
   points: Points;
@@ -82,8 +83,8 @@ export function typePoint(
   duration: number | null,
   keepB: boolean,
 ): Placed {
+  if (seconds === null) return unchanged(points, "format");
   if (
-    seconds === null ||
     seconds < 0 ||
     (duration !== null && duration > 0 && seconds > duration + EPS)
   )
@@ -115,9 +116,7 @@ const clamp = (v: number, low: number, high: number) =>
   Math.max(low, Math.min(high, v));
 
 /** Both points are set and far enough apart to be added as a segment. */
-export const complete = (
-  points: Points,
-): points is { a: number; b: number } =>
+export const complete = (points: Points): points is { a: number; b: number } =>
   points.a !== null &&
   points.b !== null &&
   points.b - points.a >= MIN_LENGTH - EPS;

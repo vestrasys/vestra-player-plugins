@@ -50,7 +50,7 @@ test("a point is held inside the file and in tenths; the end never rounds past i
 });
 
 test("typed times: outside the file or not a time is refused; inside is placed", () => {
-  assert.equal(typePoint(none, "a", null, 300, false).note, "outside");
+  assert.equal(typePoint(none, "a", null, 300, false).note, "format");
   assert.equal(typePoint(none, "a", 301, 300, false).note, "outside");
   assert.equal(typePoint(none, "a", -1, 300, false).note, "outside");
   assert.deepEqual(typePoint({ a: 5, b: null }, "b", 12.5, 300, false).points, {
