@@ -167,6 +167,9 @@ const WHY = {
   noUndo: "No segment deleted",
 } as const;
 
+/** Milliseconds a refusal by a button keeps its red edge. */
+const REFUSAL_SHOWN = 3000;
+
 /** Milliseconds without a nudge before held nudges are saved, drawn on the seek bar and armed. */
 const NUDGE_SETTLE = 150;
 
@@ -178,7 +181,7 @@ const RATE_STEP = 0.001;
 
 /**
  * Loop Chain (`zysilm.loopchain`): mark several A-B segments of a video in
- * the sidebar and play them one after another, each as many times as asked.
+ * the sidebar and play them one after another, once round or again and again.
  *
  * The jumps are the plugin's own seeks, never the player's single A-B loop
  * (`player.setLoop`, which the built-in Basic Playback plugin owns). The
@@ -268,6 +271,7 @@ export default function activate(plugin: Plugin) {
     nudged = new Promise<void>((resolve) => (nudge = resolve));
   }
   plugin.onDispose(() => {
+    if (fading) clearTimeout(fading);
     // Held nudges not settled yet are kept all the same.
     if (unsettled) {
       clearTimeout(unsettled);
@@ -607,7 +611,7 @@ export default function activate(plugin: Plugin) {
    * as soon as the switch, the file, a pause, a newer wait or the distance
    * says so.
    */
-  // A long run of jumps (a short segment repeated) is not stopped as idle: the player has no notion of a handler
+  // A long run of jumps (a short segment with Repeat All) is not stopped as idle: the player has no notion of a handler
   // that is still running, but every request of the plugin starts its idle time again (the supervisor's `touch`),
   // and this loop reads the state at least every LEAD + 0.25 s of real time, far under the 30 s idle line.
   async function follow(from: number, base: PlayerState, landed: boolean) {
@@ -723,7 +727,7 @@ export default function activate(plugin: Plugin) {
     if (!pin) return;
     const step = reach(played(), chain, target, settings.value.repeatAll);
     if (step.kind === "none") return;
-    // Still at the end (the timer may have started the next pass meanwhile), and nothing came since the pinned
+    // Still at the end (the timer may have started the next round meanwhile), and nothing came since the pinned
     // state: checked on a state read now, which the seek is then pinned to.
     const now = await look();
     if (!now || !here(now) || now.phase !== "ended" || !player.isCurrent(pin))
@@ -949,8 +953,32 @@ export default function activate(plugin: Plugin) {
     plugin.update();
   }
 
+  /** A reason not said in the last 2 s (the same refusal again says nothing new). */
+  let lastSaid: { reason: string; at: number } | null = null;
+  function fresh(reason: string) {
+    const now = timing.now();
+    if (lastSaid?.reason === reason && now - lastSaid.at < 2000) return false;
+    lastSaid = { reason, at: now };
+    return true;
+  }
+
+  /** A refusal by a button or key (no field open to keep it): its red edge goes after a while. */
+  let fading: ReturnType<typeof setTimeout> | null = null;
+  function fadeRefusal() {
+    if (fading) clearTimeout(fading);
+    const shown = invalid;
+    fading = setTimeout(() => {
+      fading = null;
+      if (!invalid || invalid !== shown) return;
+      invalid = "";
+      note = null;
+      plugin.update();
+    }, REFUSAL_SHOWN);
+  }
+
   /** The reason of a refusal (or a change the user did not ask for) on the video. */
   function sayNote(n: Note) {
+    if (!fresh(n)) return;
     if (n === "b-early")
       say(osd.show("B must be at least {} s after A", [MIN_LENGTH]));
     else if (n === "a-late")
@@ -974,6 +1002,7 @@ export default function activate(plugin: Plugin) {
         : placeB(points(), at, now.duration),
       which,
     );
+    if (invalid) fadeRefusal();
   }
 
   function typeTime(which: "a" | "b", typed: string) {
@@ -1054,7 +1083,8 @@ export default function activate(plugin: Plugin) {
     await ready;
     const blocked = addBlocked();
     if (blocked !== null) {
-      // The reason on the video, as the palette gives it.
+      // The reason on the video, as the palette gives it (not twice within 2 s).
+      if (!fresh(String(blocked))) return;
       if (blocked === WHY.video) say(osd.show("Open a video to mark segments"));
       else if (blocked === WHY.editing)
         say(osd.show("Click Done to finish editing first"));
@@ -1193,6 +1223,8 @@ export default function activate(plugin: Plugin) {
     await ready;
     const segment = segments.find((s) => s.id === id);
     if (!segment) return;
+    // A double click plays: the editing of that row (a slow double click, the first click of which selected it) ends.
+    if (selected === id) finish();
     if (on && segment.enabled) return begin(segment, true);
     const mine = ++intent;
     const now = await player.refresh();
@@ -1586,12 +1618,18 @@ export default function activate(plugin: Plugin) {
     if (!length || !Number.isFinite(Number(fraction))) return;
     const end = which === "b" ? "b" : "a";
     if (!s) {
-      // A flag of the draft: as if its time were typed.
+      // A flag of the draft: held MIN_LENGTH from the other point, as for a segment being edited (and as ‹ › do).
       const span = draftSpan();
       if (!span) return;
       const view = viewFor(length, span);
       const at = view.start + Number(fraction) * (view.end - view.start);
-      apply(typePoint(points(), end, at, length, false), end);
+      const [moved] =
+        setEnd([{ ...span, enabled: true }], span.id, end, at, length) ?? [];
+      if (!moved) return;
+      apply(
+        { points: { a: moved.a, b: moved.b }, refused: false, note: null },
+        end,
+      );
       return;
     }
     const view = viewFor(length, s);

@@ -697,9 +697,9 @@ component Flag {
 
 // The mini timeline: the track, the chapter ticks, every segment as a bar (each at least 4px wide with a 1px gap, so
 // short neighbours stay apart; deactivated ones dim, the playing one in the playing colour, the edited one or the
-// draft in the accent with its A and B flags), the position dot, at the top right the pass ("Segment 2 · 1 / 3") or
-// the position, and at the top left the times shown while it is zoomed to the segment being edited. A click on a bar
-// edits that segment; the flags of the edited one drag its ends.
+// draft in the accent with its A and B flags), the position dot, at the top right the segment playing ("Segment 2"),
+// the A-B loop notice or the position, and at the top left the times shown while it is zoomed to the segment being
+// edited or the draft. A click on a bar edits that segment; the flags of the edited one or of the draft drag its ends.
 component MiniTimeline {
     private property <length> inset: 7px;
     private property <length> span: max(1px, self.width - 2 * self.inset);
@@ -715,6 +715,8 @@ component MiniTimeline {
     private property <float> b: root.drag == "b" ? root.drag-at : LoopBridge.b-at;
     // The flags drag the ends of the segment being edited, or of a draft with both points.
     private property <bool> draggable: LoopBridge.editing || LoopBridge.draft-span;
+    // The shortest segment as a part of the view: a dragged flag stays that far from the other one.
+    private property <float> gap: LoopBridge.view-length > 0 ? LoopBridge.min-length.to-float() / LoopBridge.view-length : 0;
     // The two flags closer than a badge: A's badge goes left of its staff, B's right, and the touch areas split
     // at the middle between them (the flag nearer the pointer wins).
     private property <length> ax: root.inset + root.a * root.span;
@@ -729,7 +731,7 @@ component MiniTimeline {
             root.drag = "";
         }
     }
-    // Its own line of text at the top (the zoomed range left, the pass or position right), the flags below it, the
+    // Its own line of text at the top (the zoomed range left, the segment playing, the A-B loop notice or the position right), the flags below it, the
     // track at the bottom: no text ever lies under a flag.
     height: 46px;
     horizontal-stretch: 1;
@@ -836,8 +838,8 @@ component MiniTimeline {
         border-width: 1px;
         border-color: Theme.bg-list;
     }
-    // The top line: the zoomed range at the left (it elides rather than meet the right part), the segment playing
-    // and its pass, or the position, at the right.
+    // The top line: the zoomed range at the left (it elides rather than meet the right part), the segment playing,
+    // the A-B loop notice or the position at the right.
     status-area := ToolTipArea {
         x: root.width - self.width;
         y: 0;
@@ -878,7 +880,8 @@ component MiniTimeline {
             overflow: elide;
         }
     }
-    // The flags of the edited segment drag its ends (A stays 0.5 s before B, as the plugin holds it).
+    // The flags of the edited segment or of the draft drag its ends (each stays 0.5 s from the other, as the plugin
+    // holds it).
     a-touch := TouchArea {
         enabled: root.draggable && LoopBridge.a-at >= 0;
         x: root.close ? root.ax - 14px : root.ax - 7px;
@@ -891,7 +894,7 @@ component MiniTimeline {
                 if root.drag != "a" || root.settling { LoopBridge.dragging(true); }
                 root.settling = false;
                 root.drag = "a";
-                root.drag-at = max(0, min(LoopBridge.b-at, (self.x + self.mouse-x - root.inset) / root.span));
+                root.drag-at = max(0, min(LoopBridge.b-at - root.gap, (self.x + self.mouse-x - root.inset) / root.span));
             }
         }
         pointer-event(event) => {
@@ -914,7 +917,7 @@ component MiniTimeline {
                 if root.drag != "b" || root.settling { LoopBridge.dragging(true); }
                 root.settling = false;
                 root.drag = "b";
-                root.drag-at = max(LoopBridge.a-at, min(1, (self.x + self.mouse-x - root.inset) / root.span));
+                root.drag-at = max(LoopBridge.a-at + root.gap, min(1, (self.x + self.mouse-x - root.inset) / root.span));
             }
         }
         pointer-event(event) => {
@@ -976,10 +979,9 @@ component RowIcon {
     }
 }
 
-// One segment: grip, number (a play mark while it plays), A – B, its length, ×N (only when it plays more than once),
-// eye, ✕. A click edits it, a double click plays it, a drag from anywhere but its buttons reorders, a right click
-// anywhere opens its menu; the row's tooltip says so. The edited row has the selection background and an accent
-// edge; the playing one the play mark and its times in the playing colour.
+// One segment: grip, number (a play mark while it plays), A – B, its length, eye, ✕. A click edits it, a double click
+// plays it, a drag from anywhere but its buttons reorders, a right click anywhere opens its menu. The edited row has
+// the selection background and an accent edge; the playing one the play mark and its times in the playing colour.
 component SegmentItem inherits Rectangle {
     in property <SegmentRow> entry;
     // Being dragged; an insertion line above or below (where the dragged row will drop).
@@ -1155,7 +1157,7 @@ export component LoopsTab inherits Rectangle {
         running: root.double-seen;
         triggered => { root.double-seen = false; }
     }
-    // Editing starts from a row, a bar of the small timeline, the ×N badge or a menu: each time the tab takes the
+    // Editing starts from a row, a bar of the small timeline or a menu: each time the tab takes the
     // keys, so Esc ends the editing whatever was clicked (keys it does not use go on to the player).
     private property <bool> editing: LoopBridge.editing;
     changed editing => { if self.editing { tab-focus.focus(); } }
@@ -1166,6 +1168,8 @@ export component LoopsTab inherits Rectangle {
     }
     function drag-move(index: int, moved: length) {
         if root.drag-dropped { return; }
+        // A drag is no click: a pending edit of a row goes.
+        root.pending-row = -1;
         if root.drag-from < 0 { LoopBridge.dragging(true); }
         root.drag-from = index;
         root.drag-to = max(0, min(LoopBridge.rows.length - 1, index + round(moved / Theme.form-row-gap)));
@@ -1362,9 +1366,8 @@ export component LoopsTab inherits Rectangle {
                         double => {
                             root.double-seen = true;
                             root.pending-row = -1;
-                            // A slower double click (the editor opened already), or one on the row being edited: the
-                            // editing ends; a double click plays.
-                            if row.selected { LoopBridge.finish(); }
+                            // Playing a row ends its editing (the plugin does it, also when the selection is still
+                            // on its way there): a double click plays.
                             LoopBridge.seek-to(row.id);
                             VestraFocus.release();
                         }

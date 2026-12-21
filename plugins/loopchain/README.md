@@ -127,7 +127,7 @@ pick last. None has a key of its own (the player's A-B loop uses `[` `]` `{`
   file, so with Play segments on such a segment is played to a quarter of a
   second (of real time) before the end of the file and the jump comes there;
   its saved end does not change. A next item added to the playlist in that
-  last quarter second is not caught for that pass. A seek of yours to the end
+  last quarter second is not caught for that round. A seek of yours to the end
   of the file is not playback reaching it, and does not jump.
 - **The player's own A-B loop** (the `[` and `]` keys) wins: while it is set,
   Loop Chain does not jump. Loop Chain never uses that loop itself, so the

@@ -1169,6 +1169,61 @@ test("a draft with both points zooms the small timeline as editing does, and its
   });
 });
 
+test("a draft flag dragged onto the other one stops 0.5 s from it, as when editing", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    const panel = host.mounted();
+    host.setSource({ position: 50 });
+    await host.command("set-a").run();
+    host.setSource({ position: 60 });
+    await host.command("set-b").run();
+    await host.settle();
+    // A dragged to the right end of the part shown, past B.
+    panel.emit("edge-moved", "a", 1);
+    await host.settle();
+    assert.deepEqual([editor(host).a, editor(host).b], ["0:59.5", "1:00.0"]);
+    assert.equal(panel.props.zoomed, true);
+    // B dragged to the left end, before A.
+    panel.emit("edge-moved", "b", 0);
+    await host.settle();
+    assert.deepEqual([editor(host).a, editor(host).b], ["0:59.5", "1:00.0"]);
+    await stop();
+  });
+});
+
+test("a click then a double click on the same row: the selection that went out is undone by the play", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 14);
+    const panel = host.mounted();
+    // The delayed edit fired, and the double click's play follows at once.
+    panel.emit("select", rows(host)[0]!.id);
+    panel.emit("seek-to", rows(host)[0]!.id);
+    await host.settle();
+    assert.equal(editor(host).editing, false);
+    await stop();
+  });
+});
+
+test("a refusal by a button loses its red edge after 3 s, and the same reason is not said twice within 2 s", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    const panel = host.mounted();
+    host.setSource({ position: 10 });
+    await host.command("set-a").run();
+    host.setSource({ position: 10.2 });
+    const said = host.osd.length;
+    await host.command("set-b").run();
+    await host.command("set-b").run();
+    assert.equal(panel.props.invalid, "b");
+    assert.equal(host.osd.length, said + 1);
+    await new Promise((resolve) => setTimeout(resolve, 3200));
+    await host.settle();
+    assert.deepEqual([panel.props.invalid, editor(host).note], ["", ""]);
+    await stop();
+  });
+});
+
 test("a refused point marks its field and is said on the video; closing the field clears the mark", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);

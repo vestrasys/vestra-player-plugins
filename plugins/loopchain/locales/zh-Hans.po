@@ -6,170 +6,170 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: main.ts:380
+#: main.ts:384
 msgid "Start point (A)"
 msgstr "起点 (A)"
 
-#: main.ts:386
+#: main.ts:390
 msgid "End point (B)"
 msgstr "止点 (B)"
 
-#: main.ts:407 ui/tab.slint:853
+#: main.ts:411 ui/tab.slint:855
 #, x-machine
 msgid "Segment {}"
 msgstr "区段 {}"
 
-#: main.ts:408
+#: main.ts:412
 #, x-machine
 msgid "Segment {} (off)"
 msgstr "区段 {}（已停用）"
 
-#: main.ts:884
+#: main.ts:888
 #, x-machine
 msgid "Play Segments: On"
 msgstr "播放区段：开"
 
-#: main.ts:884
+#: main.ts:888
 #, x-machine
 msgid "Play Segments: Off"
 msgstr "播放区段：关"
 
-#: main.ts:890
+#: main.ts:894
 #, x-machine
 msgid "Repeat All: On"
 msgstr "全部重复：开"
 
-#: main.ts:890
+#: main.ts:894
 #, x-machine
 msgid "Repeat All: Off"
 msgstr "全部重复：关"
 
-#: main.ts:953 ui/tab.slint:623
+#: main.ts:983 ui/tab.slint:623
 msgid "B must be at least {} s after A"
 msgstr "B 必须比 A 晚至少 {} 秒"
 
-#: main.ts:955 ui/tab.slint:624
+#: main.ts:985 ui/tab.slint:624
 msgid "A must be at least {} s before B"
 msgstr "A 必须比 B 早至少 {} 秒"
 
-#: main.ts:957
+#: main.ts:987
 msgid "A was at or after B, so B was cleared"
 msgstr "A 不早于 B，因此已清除 B"
 
-#: main.ts:958 ui/tab.slint:625
+#: main.ts:988 ui/tab.slint:625
 msgid "Type a time inside the video, like 1:15.5"
 msgstr "请输入视频范围内的时间，例如 1:15.5"
 
-#: main.ts:966 main.ts:1056 main.ts:1254 main.ts:1263 main.ts:1272 main.ts:1300 main.ts:1309 ui/tab.slint:601 ui/tab.slint:1267 ui/tab.slint:1336
+#: main.ts:996 main.ts:1088 main.ts:1288 main.ts:1297 main.ts:1306 main.ts:1334 main.ts:1343 ui/tab.slint:601 ui/tab.slint:1271 ui/tab.slint:1343
 #, x-machine
 msgid "Open a video to mark segments"
 msgstr "打开视频后才能标记区段"
 
-#: main.ts:1045 main.ts:1060 main.ts:1278 ui/tab.slint:1268
+#: main.ts:1076 main.ts:1092 main.ts:1312 ui/tab.slint:1272
 #, x-machine
 msgid "A video can have up to {} segments"
 msgstr "一个视频最多可有 {} 个区段"
 
-#: main.ts:1058 main.ts:1272
+#: main.ts:1090 main.ts:1306
 msgid "Click Done to finish editing first"
 msgstr "请先点“完成”结束编辑"
 
-#: main.ts:1059 main.ts:1272 ui/tab.slint:1269
+#: main.ts:1091 main.ts:1306 ui/tab.slint:1273
 msgid "Set A and B first"
 msgstr "请先设置 A 和 B"
 
-#: main.ts:1075
+#: main.ts:1107
 #, x-machine
 msgid "Segment {} added: {} – {}"
 msgstr "已添加区段 {}：{} – {}"
 
-#: main.ts:1166
+#: main.ts:1198
 #, x-machine
 msgid "Segment {} deleted"
 msgstr "已删除区段 {}"
 
-#: main.ts:1167
+#: main.ts:1199
 #, x-machine
 msgid "Undo"
 msgstr "撤销"
 
-#: main.ts:1232
+#: main.ts:1266
 #, x-machine
 msgid "Play Segments"
 msgstr "播放区段"
 
-#: main.ts:1233 main.ts:1241 main.ts:1251 main.ts:1260 main.ts:1269 main.ts:1297 main.ts:1306 main.ts:1315 main.ts:1385 main.ts:1392 main.ts:1400 main.ts:1414 manifest.json
+#: main.ts:1267 main.ts:1275 main.ts:1285 main.ts:1294 main.ts:1303 main.ts:1331 main.ts:1340 main.ts:1349 main.ts:1419 main.ts:1426 main.ts:1434 main.ts:1448 manifest.json
 #, x-machine
 msgid "Loop Chain"
 msgstr "Loop Chain"
 
-#: main.ts:1240
+#: main.ts:1274
 #, x-machine
 msgid "Repeat All"
 msgstr "全部重复"
 
-#: main.ts:1250 ui/tab.slint:1236
+#: main.ts:1284 ui/tab.slint:1240
 msgid "Set Segment Start (A)"
 msgstr "设置区段起点 (A)"
 
-#: main.ts:1259 ui/tab.slint:1250
+#: main.ts:1293 ui/tab.slint:1254
 msgid "Set Segment End (B)"
 msgstr "设置区段止点 (B)"
 
-#: main.ts:1268
+#: main.ts:1302
 msgid "Add Segment"
 msgstr "添加区段"
 
-#: main.ts:1296 ui/tab.slint:1238
+#: main.ts:1330 ui/tab.slint:1242
 msgid "Clear Segment Start (A)"
 msgstr "清除区段起点 (A)"
 
-#: main.ts:1300 main.ts:1309
+#: main.ts:1334 main.ts:1343
 msgid "A segment being edited keeps both points"
 msgstr "正在编辑的区段保留两个点"
 
-#: main.ts:1300 main.ts:1309
+#: main.ts:1334 main.ts:1343
 msgid "No start point set"
 msgstr "尚未设置起点"
 
-#: main.ts:1300 main.ts:1309
+#: main.ts:1334 main.ts:1343
 msgid "No end point set"
 msgstr "尚未设置止点"
 
-#: main.ts:1305 ui/tab.slint:1252
+#: main.ts:1339 ui/tab.slint:1256
 msgid "Clear Segment End (B)"
 msgstr "清除区段止点 (B)"
 
-#: main.ts:1314
+#: main.ts:1348
 #, x-machine
 msgid "Undo Delete Segment"
 msgstr "撤销删除区段"
 
-#: main.ts:1318
+#: main.ts:1352
 msgid "No segment deleted"
 msgstr "没有已删除的区段"
 
-#: main.ts:1384
+#: main.ts:1418
 #, x-machine
 msgid "Play This Segment"
 msgstr "播放此区段"
 
-#: main.ts:1391
+#: main.ts:1425
 #, x-machine
 msgid "Segment Active"
 msgstr "启用区段"
 
-#: main.ts:1399
+#: main.ts:1433
 #, x-machine
 msgid "Delete Segment"
 msgstr "删除区段"
 
-#: main.ts:1409
+#: main.ts:1443
 #, x-machine
 msgid "Loops"
 msgstr "循环"
 
-#: main.ts:1413
+#: main.ts:1447
 #, x-machine
 msgid "Loops Tab"
 msgstr "循环标签"
@@ -232,143 +232,143 @@ msgstr "单击：输入时间"
 msgid "Here"
 msgstr "此处"
 
-#: ui/tab.slint:846
+#: ui/tab.slint:848
 msgid "The player's A-B loop is on; the segments play again once it is cleared"
-msgstr "播放器的 A-B 循环已开启；清除后区段会继续播放"
+msgstr "播放器的 A-B 区段循环已开启；清除后区段会继续播放"
 
-#: ui/tab.slint:847
+#: ui/tab.slint:849
 msgid "The segment playing"
 msgstr "正在播放的区段"
 
 #. at the top right of the small timeline while the player's own A-B loop holds playback.
-#: ui/tab.slint:852
+#: ui/tab.slint:854
 msgid "Waiting: A-B loop is on"
-msgstr "等待中：A-B 循环已开启"
+msgstr "等待中：A-B 区段循环"
 
-#: ui/tab.slint:868
+#: ui/tab.slint:870
 msgid "Zoomed in on the segment being edited; Done shows the whole video again"
 msgstr "已放大到正在编辑的区段；点“完成”重新显示整个视频"
 
 #. the part of the video the small timeline shows while it is zoomed ("1:02.0 – 1:22.0").
-#: ui/tab.slint:873 ui/tab.slint:1082
+#: ui/tab.slint:875 ui/tab.slint:1084
 msgid "{} – {}"
 msgstr "{} – {}"
 
 #. a segment's length in seconds ("5.0 s").
-#: ui/tab.slint:1094
+#: ui/tab.slint:1096
 msgid "{} s"
 msgstr "{}秒"
 
-#: ui/tab.slint:1106
+#: ui/tab.slint:1108
 msgid "Active: click to skip this segment"
 msgstr "已启用：单击以跳过此区段"
 
-#: ui/tab.slint:1106
+#: ui/tab.slint:1108
 msgid "Skipped: click to play this segment again"
 msgstr "已跳过：单击以重新播放此区段"
 
-#: ui/tab.slint:1107
+#: ui/tab.slint:1109
 #, x-machine
 msgid "Deactivate"
 msgstr "停用"
 
-#: ui/tab.slint:1107
+#: ui/tab.slint:1109
 #, x-machine
 msgid "Activate"
 msgstr "启用"
 
-#: ui/tab.slint:1118
+#: ui/tab.slint:1120
 msgid "Delete segment"
 msgstr "删除区段"
 
-#: ui/tab.slint:1119
+#: ui/tab.slint:1121
 #, x-machine
 msgid "Delete"
 msgstr "删除"
 
 #. the editor's heading while a listed segment is being edited ("Edit segment 2").
-#: ui/tab.slint:1225
+#: ui/tab.slint:1229
 msgid "Edit segment {}"
 msgstr "编辑区段 {}"
 
 #. the editor's heading while a listed segment is being edited ("Edit segment 2").
-#: ui/tab.slint:1225
+#: ui/tab.slint:1229
 msgid "New segment"
 msgstr "新区段"
 
 #. the button that sets the segment's start point A at the current position.
-#: ui/tab.slint:1235
+#: ui/tab.slint:1239
 msgid "Set A here"
 msgstr "在此设 A"
 
-#: ui/tab.slint:1240
+#: ui/tab.slint:1244
 msgid "Start 0.1 s earlier"
 msgstr "起点提前 0.1 秒"
 
-#: ui/tab.slint:1241
+#: ui/tab.slint:1245
 msgid "Start 0.1 s later"
 msgstr "起点推后 0.1 秒"
 
 #. the button that sets the segment's end point B at the current position.
-#: ui/tab.slint:1249
+#: ui/tab.slint:1253
 msgid "Set B here"
 msgstr "在此设 B"
 
-#: ui/tab.slint:1254
+#: ui/tab.slint:1258
 msgid "End 0.1 s earlier"
 msgstr "止点提前 0.1 秒"
 
-#: ui/tab.slint:1255
+#: ui/tab.slint:1259
 msgid "End 0.1 s later"
 msgstr "止点推后 0.1 秒"
 
 #. adds the drafted A-B segment to the list.
-#: ui/tab.slint:1263
+#: ui/tab.slint:1267
 msgid "Add segment"
 msgstr "添加区段"
 
-#: ui/tab.slint:1266
+#: ui/tab.slint:1270
 msgid "Add this segment to the end of the list"
 msgstr "将此区段添加到列表末尾"
 
 #. ends editing a listed segment; the editor drafts a new one again.
-#: ui/tab.slint:1274
+#: ui/tab.slint:1278
 msgid "Done"
 msgstr "完成"
 
-#: ui/tab.slint:1275
+#: ui/tab.slint:1279
 msgid "Stop editing this segment (Esc)"
 msgstr "结束编辑此区段 (Esc)"
 
-#: ui/tab.slint:1285
+#: ui/tab.slint:1289
 msgid "Segments"
 msgstr "区段"
 
-#: ui/tab.slint:1290 ui/tab.slint:1306
+#: ui/tab.slint:1294 ui/tab.slint:1310
 #, x-machine
 msgid "Play the active segments one after another"
 msgstr "依次播放已启用的区段"
 
 #. the switch that plays the segments in order.
-#: ui/tab.slint:1304
+#: ui/tab.slint:1308
 #, x-machine
 msgid "Play segments"
 msgstr "播放区段"
 
 #. after the last segment, start again from the first.
-#: ui/tab.slint:1310
+#: ui/tab.slint:1314
 #, x-machine
 msgid "Repeat all"
 msgstr "全部重复"
 
-#: ui/tab.slint:1318
+#: ui/tab.slint:1323
 msgid "Play segments is on: add a segment and it plays at once"
 msgstr "“播放区段”已打开：添加区段后会立即播放"
 
-#: ui/tab.slint:1319
+#: ui/tab.slint:1324
 msgid "No active segments: click an eye to play one"
 msgstr "没有启用的区段：单击眼睛图标以播放"
 
-#: ui/tab.slint:1335
+#: ui/tab.slint:1342
 msgid "No segments yet. Play to where a segment should start and press Set A here."
 msgstr "还没有区段。播放到区段要开始的位置，然后按“在此设 A”。"
