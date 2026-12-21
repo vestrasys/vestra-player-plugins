@@ -149,14 +149,28 @@ async function markSegment(host: TestHost, a: number, b: number) {
   await until(host, () => rows(host).length === count + 1);
 }
 
-/** The editor's props: the points, the note, the repeat count, the mode. */
+/**
+ * The row at `index` played `n` times in a row: `n - 1` more segments with its times, placed right after it
+ * (each segment plays once per round).
+ */
+async function playTimes(host: TestHost, index: number, n: number) {
+  const row = rows(host)[index]!;
+  const seconds = (t: string) =>
+    t.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+  for (let i = 1; i < n; i++) {
+    await markSegment(host, seconds(row.a), seconds(row.b));
+    host.mounted().emit("move", rows(host).at(-1)!.id, index + i);
+    await host.settle();
+  }
+}
+
+/** The editor's props: the points, the note, the mode. */
 const editor = (host: TestHost) => {
   const p = host.mounted().props;
   return {
     a: p["point-a"] as string,
     b: p["point-b"] as string,
     note: p.note as string,
-    repeat: p.repeat as number,
     editing: p.editing as boolean,
     canAdd: p["can-add"] as boolean,
   };
@@ -167,14 +181,6 @@ function typeEnd(host: TestHost, id: number, which: "a" | "b", typed: string) {
   const panel = host.mounted();
   panel.emit("select", id);
   panel.emit("type-point", which, typed);
-  panel.emit("finish");
-}
-
-/** How often a listed segment plays, set as the user does: click the row, type the count, Done. */
-function setRepeat(host: TestHost, id: number, n: number) {
-  const panel = host.mounted();
-  panel.emit("select", id);
-  panel.emit("type-repeat", String(n));
   panel.emit("finish");
 }
 
@@ -211,7 +217,6 @@ const rows = (host: TestHost) =>
     id: number;
     a: string;
     b: string;
-    repeat: number;
     enabled: boolean;
     playing: boolean;
     selected: boolean;
@@ -308,7 +313,6 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
       a: "",
       b: "",
       note: "",
-      repeat: 1,
       editing: false,
       canAdd: false,
     });
@@ -354,18 +358,13 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
       [editor(host).b, editor(host).note, panel.props.invalid],
       ["0:20.0", "", ""],
     );
-    // The draft's count, then Add segment: the list has it, the editor is empty again.
-    panel.emit("step-repeat", 1);
-    panel.emit("step-repeat", 1);
-    await host.settle();
-    assert.equal(editor(host).repeat, 3);
+    // Add segment: the list has it, the editor is empty again.
     await host.command("add").run();
     await until(host, () => rows(host).length === 1);
     assert.deepEqual(editor(host), {
       a: "",
       b: "",
       note: "",
-      repeat: 1,
       editing: false,
       canAdd: false,
     });
@@ -386,10 +385,10 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
     await host.command("add").run();
     await until(host, () => rows(host).length === 2);
     assert.deepEqual(
-      rows(host).map((r) => [r.a, r.b, r.repeat, r.enabled]),
+      rows(host).map((r) => [r.a, r.b, r.enabled]),
       [
-        ["0:09.9", "0:20.0", 3, true],
-        ["1:01.0", "1:15.0", 1, true],
+        ["0:09.9", "0:20.0", true],
+        ["1:01.0", "1:15.0", true],
       ],
     );
     assert.deepEqual(
@@ -406,8 +405,8 @@ test("the point editor: Set A here, Set B here, nudges, typed times and Add segm
     );
     const [entry] = Object.values(saved.files) as { segments: unknown[] }[];
     assert.deepEqual(entry!.segments, [
-      { id: 1, a: 9.9, b: 20, repeat: 3, enabled: true },
-      { id: 2, a: 61, b: 75, repeat: 1, enabled: true },
+      { id: 1, a: 9.9, b: 20, enabled: true },
+      { id: 2, a: 61, b: 75, enabled: true },
     ]);
   });
 });
@@ -466,7 +465,6 @@ test("a click on a row edits that segment with the same editor; Done or Esc goes
       a: "0:30.0",
       b: "0:40.0",
       note: "",
-      repeat: 1,
       editing: true,
       canAdd: false,
     });
@@ -485,15 +483,14 @@ test("a click on a row edits that segment with the same editor; Done or Esc goes
       host.command("clear-a").state.reason,
       "A segment being edited keeps both points",
     );
-    // Set A here, a nudge, a typed end and the count change the segment at once.
+    // Set A here and a nudge change the segment at once.
     host.setSource({ position: 32 });
     await host.command("set-a").run();
     panel.emit("nudge", "b", 1);
-    panel.emit("step-repeat", 1);
+    await new Promise((resolve) => setTimeout(resolve, 200));
     await host.settle();
     assert.deepEqual(rows(host)[1]!.a, "0:32.0");
     assert.deepEqual(rows(host)[1]!.b, "0:40.1");
-    assert.equal(rows(host)[1]!.repeat, 2);
     // A start too near the end is refused (the segment keeps its end), said next to the fields.
     host.setSource({ position: 39.9 });
     await host.command("set-a").run();
@@ -520,13 +517,10 @@ test("a click on a row edits that segment with the same editor; Done or Esc goes
     panel.emit("finish");
     await host.settle();
     assert.equal(editor(host).editing, false);
-    // The ×N badge: the row into the editor and its count to type.
-    const before = panel.props["focus-repeat"] as number;
-    panel.emit("edit-repeat-of", rows(host)[1]!.id);
+    // Deleting the edited segment ends editing; another file does too.
+    panel.emit("select", rows(host)[1]!.id);
     await host.settle();
     assert.equal(editor(host).editing, true);
-    assert.equal(panel.props["focus-repeat"], before + 1);
-    // Deleting the edited segment ends editing; another file does too.
     panel.emit("remove", rows(host)[1]!.id);
     await host.settle();
     assert.equal(editor(host).editing, false);
@@ -562,7 +556,8 @@ test("the tab's switches: Play segments and Repeat all follow the commands, and 
     assert.equal(host.osd.at(-1), "Repeat All: Off");
     // Editing a segment while the chain plays: the chain stays on and keeps its ends armed.
     panel.emit("select", rows(host)[1]!.id);
-    panel.emit("step-repeat", 1);
+    panel.emit("nudge", "a", -1);
+    await new Promise((resolve) => setTimeout(resolve, 200));
     await host.settle();
     assert.equal(panel.props.on, true);
     assert.deepEqual(armed(host)!.ranges, [
@@ -576,12 +571,12 @@ test("the tab's switches: Play segments and Repeat all follow the commands, and 
   });
 });
 
-test("the mini timeline: every segment, the playing one and its pass, chapters", async () => {
+test("the mini timeline: every segment, the playing one, chapters", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 10, 14);
     await markSegment(host, 14, 18);
-    setRepeat(host, rows(host)[0]!.id, 3);
+    await playTimes(host, 0, 3);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -591,32 +586,28 @@ test("the mini timeline: every segment, the playing one and its pass, chapters",
       (panel.props.bars as { a: number; b: number }[]).map((b) => [b.a, b.b]),
       [
         [10 / 300, 14 / 300],
+        [10 / 300, 14 / 300],
+        [10 / 300, 14 / 300],
         [14 / 300, 18 / 300],
       ],
     );
-    assert.deepEqual(
-      [
-        panel.props["status-segment"],
-        panel.props["status-pass"],
-        panel.props["status-count"],
-      ],
-      [1, 1, 3],
-    );
+    assert.equal(panel.props["status-segment"], 1);
+    // The second copy of the segment: the second row.
     await time.play(4000);
-    assert.equal(panel.props["status-pass"], 2);
+    assert.equal(panel.props["status-segment"], 2);
     await stop();
   });
 });
 
-test("Play Segments on: the first enabled segment starts, the ends are armed, and the jumps follow list order and repeats", async () => {
+test("Play Segments on: the first enabled segment starts, the ends are armed, and the jumps follow list order", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 50, 60);
     await markSegment(host, 10, 14);
     await markSegment(host, 100, 110);
-    // The second row plays twice; the third is deactivated.
-    setRepeat(host, rows(host)[1]!.id, 2);
-    host.mounted().emit("set-enabled", rows(host)[2]!.id, false);
+    // The second row twice in a row (two rows); the last is deactivated.
+    await playTimes(host, 1, 2);
+    host.mounted().emit("set-enabled", rows(host)[3]!.id, false);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -634,6 +625,7 @@ test("Play Segments on: the first enabled segment starts, the ends are armed, an
       ranges(host).map((r) => [r.start, r.style]),
       [
         [50, "selection"],
+        [10, "region"],
         [10, "region"],
       ],
     );
@@ -661,7 +653,8 @@ test("segments a moment apart (one added at the end of the other), each twice: e
     await markSegment(host, 10, 13);
     await markSegment(host, 13.2, 16);
     await markSegment(host, 40, 43);
-    for (const r of rows(host).slice(0, 2)) setRepeat(host, r.id, 2);
+    await playTimes(host, 0, 2);
+    await playTimes(host, 2, 2);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -737,7 +730,7 @@ test("a seek of the user into another segment: its end continues the chain from 
     await markSegment(host, 10, 20);
     await markSegment(host, 50, 60);
     await markSegment(host, 100, 110);
-    setRepeat(host, rows(host)[1]!.id, 2);
+    await playTimes(host, 1, 2);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -879,7 +872,7 @@ test("a segment that ends at the end of the file repeats whether the plugin's ti
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 290, 300);
-    setRepeat(host, rows(host)[0]!.id, 3);
+    await playTimes(host, 0, 3);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -909,7 +902,7 @@ test("with a next item in the playlist, a segment ending at the end of the file 
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 290, 300);
-    setRepeat(host, rows(host)[0]!.id, 3);
+    await playTimes(host, 0, 3);
     await host.settle(20);
     // The playlist has a next item: at the end of the file the player would open it.
     host.sequence = { canNext: true, canPrevious: false };
@@ -1078,7 +1071,7 @@ test("a next item that appears in the last moments of the file still moves the e
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 290, 300);
-    setRepeat(host, rows(host)[0]!.id, 2);
+    await playTimes(host, 0, 2);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -1126,33 +1119,81 @@ test("held ‹ › on a listed segment: the fields follow every step, the seek b
   });
 });
 
-test("a repeat count out of range is refused and said next to the field", async () => {
+test("the player's A-B loop set at the chain's stop: Play plays the loop; cleared while playing, no jump then, and the chain takes over at the next end", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    await markSegment(host, 10, 14);
+    await markSegment(host, 20, 24);
+    const time = clock(host);
+    await switchOn(host);
+    await time.play(10_000);
+    assert.deepEqual(to(time.jumps), [10, 20]);
+    assert.equal(host.source.paused, true);
+    atPosition(host, 24);
+    // The built-in loop set where the chain stopped, then Play: the loop plays, the tab says the segments wait.
+    host.setSource({ loop: { a: 24, b: 30 } } as never);
+    await host.settle();
+    assert.equal(host.mounted().props["loop-waiting"], true);
+    await user(host, "play-pause");
+    await time.play(1000);
+    assert.deepEqual(to(time.jumps), [10, 20]);
+    // Cleared while playing: nothing jumps at that moment.
+    host.setSource({ loop: null } as never);
+    await time.play(500);
+    assert.deepEqual(to(time.jumps), [10, 20]);
+    assert.equal(host.mounted().props["loop-waiting"], false);
+    // A seek back into segment 1: its end continues the chain (to segment 2), as during a running chain.
+    host.setSource({ position: 12 });
+    await time.play(2500);
+    assert.deepEqual(to(time.jumps), [10, 20, 20]);
+    await stop();
+  });
+});
+
+test("a draft with both points zooms the small timeline as editing does, and its flags drag", async () => {
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     const panel = host.mounted();
-    panel.emit("type-repeat", "150");
+    host.setSource({ position: 100 });
+    await host.command("set-a").run();
+    assert.equal(panel.props.zoomed, false);
+    host.setSource({ position: 100.5 });
+    await host.command("set-b").run();
+    await host.settle();
+    assert.equal(panel.props.zoomed, true);
+    // B dragged to the right end of the part shown.
+    panel.emit("edge-moved", "b", 1);
+    await host.settle();
+    assert.ok(Number.parseFloat(editor(host).b.split(":")[1]!) > 40.5);
+    await stop();
+  });
+});
+
+test("a refused point marks its field and is said on the video; closing the field clears the mark", async () => {
+  await withFiles(async ({ a }) => {
+    const { host, stop } = await started(a);
+    const panel = host.mounted();
+    panel.emit("type-point", "a", "150:00");
     await host.settle();
     assert.deepEqual(
-      [editor(host).repeat, editor(host).note, panel.props.invalid],
-      [1, "repeat", "repeat"],
+      [editor(host).note, panel.props.invalid],
+      ["outside", "a"],
     );
-    panel.emit("type-repeat", "2.5");
-    await host.settle();
-    assert.equal(editor(host).note, "repeat");
-    // Esc (or a click elsewhere) closes the field: the refusal goes with it.
+    assert.equal(host.osd.at(-1), "Type a time inside the video, like 1:15.5");
+    // Esc (or a click elsewhere) closes the field: the mark goes with it.
     panel.emit("typing-cancelled");
     await host.settle();
     assert.deepEqual([editor(host).note, panel.props.invalid], ["", ""]);
-    panel.emit("type-repeat", "7");
-    await host.settle();
+    // Set B here too near A: refused at the B field and on the video.
+    host.setSource({ position: 10 });
+    await host.command("set-a").run();
+    host.setSource({ position: 10.2 });
+    await host.command("set-b").run();
     assert.deepEqual(
-      [editor(host).repeat, editor(host).note, panel.props.invalid],
-      [7, "", ""],
+      [editor(host).note, panel.props.invalid],
+      ["b-early", "b"],
     );
-    // The count as the field shows it, and typed with a full-width input method.
-    panel.emit("type-repeat", "４×");
-    await host.settle();
-    assert.equal(editor(host).repeat, 4);
+    assert.equal(host.osd.at(-1), "B must be at least 0.5 s after A");
     await stop();
   });
 });
@@ -1189,7 +1230,7 @@ test("a seek of the user to the end of the file does not count as reaching the e
     const { host, stop } = await started(a);
     await markSegment(host, 10, 20);
     await markSegment(host, 290, 300);
-    setRepeat(host, rows(host)[1]!.id, 2);
+    await playTimes(host, 1, 2);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -1222,7 +1263,7 @@ test("woken too late to look before the end of the file: playback that ran into 
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 290, 300);
-    setRepeat(host, rows(host)[0]!.id, 3);
+    await playTimes(host, 0, 3);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -1261,7 +1302,7 @@ test("the end of the file after the timer already started the next pass changes 
   await withFiles(async ({ a }) => {
     const { host, stop } = await started(a);
     await markSegment(host, 290, 300);
-    setRepeat(host, rows(host)[0]!.id, 2);
+    await playTimes(host, 0, 2);
     await host.settle(20);
     const time = clock(host);
     await switchOn(host);
@@ -1275,11 +1316,11 @@ test("the end of the file after the timer already started the next pass changes 
     });
     host.setSource({ phase: "ready", position: 290.1, paused: false });
     await time.play(100);
-    // Still playing the second pass: shown as playing, not done.
+    // Still playing the second copy: shown as playing, not done.
     assert.equal(host.source.paused, false);
     assert.deepEqual(
       ranges(host).map((r) => r.style),
-      ["selection"],
+      ["region", "selection"],
     );
     await stop();
   });
@@ -1305,8 +1346,8 @@ test("an address keeps its saved segments past the length reported now; the seek
     const url = "https://example.com/talk.mp4";
     const key = createHash("sha256").update(`url|${url}`).digest("hex");
     const stored = [
-      { id: 1, a: 10, b: 300, repeat: 1, enabled: true },
-      { id: 2, a: 300, b: 301, repeat: 1, enabled: true },
+      { id: 1, a: 10, b: 300, enabled: true },
+      { id: 2, a: 300, b: 301, enabled: true },
     ];
     await writeFile(
       join(data, "segments.json"),
@@ -1467,7 +1508,9 @@ test("an end at the very end of a file whose length rounds up stays inside it, a
     );
     // The file's length is less than thought (a stream that ends early): each range is held inside it, none dropped.
     host.setSource({ duration: 250 });
-    setRepeat(host, rows(host)[0]!.id, 2);
+    // Any redraw: a row selected and Done.
+    host.mounted().emit("select", rows(host)[0]!.id);
+    host.mounted().emit("finish");
     await host.settle(20);
     assert.deepEqual(
       ranges(host).map((r) => [r.start, r.end]),
@@ -1494,14 +1537,14 @@ test("a stored end past the end of the file is brought back when the file opens;
           [key!]: {
             used: 1,
             segments: [
-              { id: 1, a: 10, b: 300, repeat: 1, enabled: true },
+              { id: 1, a: 10, b: 300, enabled: true },
               { id: 2, a: 299.7, b: 300 },
             ],
           },
           broken: null,
           other: {
             used: 2,
-            segments: [{ id: 1, a: 1, b: 2, repeat: 1, enabled: true }],
+            segments: [{ id: 1, a: 1, b: 2, enabled: true }],
           },
           worse: { used: 3, segments: "nonsense" },
         },
@@ -1519,7 +1562,7 @@ test("a stored end past the end of the file is brought back when the file opens;
     );
     assert.deepEqual(Object.keys(saved.files).sort(), [key, "other"].sort());
     assert.deepEqual(saved.files[key!].segments, [
-      { id: 1, a: 10, b: 299.9, repeat: 1, enabled: true },
+      { id: 1, a: 10, b: 299.9, enabled: true },
     ]);
   });
 });
@@ -1550,7 +1593,6 @@ test("a video has at most 100 segments: Add segment says so and adds nothing", a
       id: i + 1,
       a: i * 2,
       b: i * 2 + 1,
-      repeat: 1,
       enabled: true,
     }));
     await writeFile(
@@ -1679,7 +1721,7 @@ test("the menus: a row's own actions and the tab's commands; the row actions exi
     // Gone also when the list changes, when the empty area's menu opens, and when another file opens.
     panel.emit("row-menu", rows(host)[0]!.id, 40, 60);
     await host.settle();
-    setRepeat(host, rows(host)[0]!.id, 3);
+    await playTimes(host, 0, 3);
     await host.settle();
     assert.deepEqual(present(), []);
     panel.emit("row-menu", rows(host)[0]!.id, 40, 60);

@@ -38,10 +38,9 @@ const seg = (
   a: number,
   b: number,
   extra: Partial<Segment> = {},
-): Segment => ({ id, a, b, repeat: 1, enabled: true, ...extra });
-const at = (current: number | null, pass = 1, done = false): Chain => ({
+): Segment => ({ id, a, b, enabled: true, ...extra });
+const at = (current: number | null, done = false): Chain => ({
   current,
-  pass,
   done,
 });
 
@@ -78,18 +77,17 @@ test("segments play in list order, not in timeline order", () => {
   });
 });
 
-test("a repeat count of N plays the segment N times before the next", () => {
-  const segments = [
-    seg(1, 10, 20, { repeat: 3 }),
-    seg(2, 30, 40, { repeat: 2 }),
-  ];
+test("each segment plays once per round; Repeat All starts the round again", () => {
+  const segments = [seg(1, 10, 20), seg(2, 30, 40)];
   assert.deepEqual(playThrough(segments, false), {
-    played: [1, 1, 1, 2, 2],
+    played: [1, 2],
     paused: true,
   });
-  // The repeats are jumps back to A of the same segment.
-  const step = reach(segments, at(1, 1), segments[0]!, false);
-  assert.deepEqual(step, { kind: "seek", to: 10, chain: at(1, 2) });
+  assert.deepEqual(playThrough(segments, true, 4).played, [1, 2, 1, 2, 1]);
+  // One segment with Repeat All: each end jumps back to its A.
+  const one = [seg(1, 10, 20)];
+  const step = reach(one, at(1), one[0]!, true);
+  assert.deepEqual(step, { kind: "seek", to: 10, chain: at(1) });
 });
 
 test("deactivated segments are skipped and keep their place", () => {
@@ -124,7 +122,7 @@ test("Repeat All goes back to the first enabled segment; without it the chain pa
   assert.deepEqual(looped.played, [2, 3, 2, 3, 2, 3, 2]);
   assert.equal(looped.paused, false);
   const once = reach(segments, at(3), segments[2]!, false);
-  assert.deepEqual(once, { kind: "pause", chain: at(3, 1, true) });
+  assert.deepEqual(once, { kind: "pause", chain: at(3, true) });
   // Once done, nothing is watched and nothing jumps until the chain starts again.
   assert.deepEqual(watchRanges(segments, once.chain), []);
   assert.equal(upcoming(segments, once.chain, 0), undefined);
@@ -154,17 +152,13 @@ test("overlapping segments play in list order: ends inside the current segment a
 });
 
 test("a seek into another enabled segment continues the chain from that segment", () => {
-  const segments = [
-    seg(1, 10, 20, { repeat: 2 }),
-    seg(2, 30, 40, { repeat: 2 }),
-    seg(3, 50, 60),
-  ];
-  // Playing 1, the user seeks to 35 (inside 2): the next end is 2's, and 2 becomes the current one in its first play.
-  const end = upcoming(segments, at(1, 2), 35)!;
+  const segments = [seg(1, 10, 20), seg(2, 30, 40), seg(3, 50, 60)];
+  // Playing 1, the user seeks to 35 (inside 2): the next end is 2's, and the chain goes on after 2.
+  const end = upcoming(segments, at(1), 35)!;
   assert.equal(end.id, 2);
-  assert.equal(playing(segments, at(1, 2), 35), 2);
-  const step = reach(segments, at(1, 2), end, false);
-  assert.deepEqual(step, { kind: "seek", to: 30, chain: at(2, 2) });
+  assert.equal(playing(segments, at(1), 35), 2);
+  const step = reach(segments, at(1), end, false);
+  assert.deepEqual(step, { kind: "seek", to: 50, chain: at(3) });
 });
 
 test("a seek outside every segment plays on until playback runs into a segment, which then continues the chain", () => {
@@ -177,7 +171,7 @@ test("a seek outside every segment plays on until playback runs into a segment, 
   assert.equal(playing(segments, at(2), 31), 3);
   assert.deepEqual(reach(segments, at(2), end, false), {
     kind: "pause",
-    chain: at(3, 1, true),
+    chain: at(3, true),
   });
   // After the last end on the timeline, nothing is reached: playback goes on to the end of the file.
   assert.equal(upcoming(segments, at(2), 61), undefined);
@@ -215,7 +209,7 @@ test("the end of the file reached first: the first watched end in its last stret
   const segments = [seg(1, 10, 20), seg(2, 280, 299.9), seg(3, 290, 300)];
   assert.equal(atFileEnd(segments, at(2), 300, TAIL)?.id, 2);
   assert.equal(atFileEnd([seg(1, 10, 20)], at(1), 300, TAIL), undefined);
-  assert.equal(atFileEnd(segments, at(2, 1, true), 300, TAIL), undefined);
+  assert.equal(atFileEnd(segments, at(2, true), 300, TAIL), undefined);
 });
 
 test("the watched positions are one short range from each end, each end once", () => {
@@ -241,12 +235,9 @@ test("contiguous segments: the jump lands on the next one's start without acting
   assert.equal(upcoming(segments, step.chain, 19.98)?.id, 2);
 });
 
-test("a short segment repeated: each pass is another jump back", () => {
-  const segments = [seg(1, 10, 10.5, { repeat: 4 })];
-  assert.deepEqual(playThrough(segments, false), {
-    played: [1, 1, 1, 1],
-    paused: true,
-  });
+test("a short segment with Repeat All: each end is another jump back", () => {
+  const segments = [seg(1, 10, 10.5)];
+  assert.deepEqual(playThrough(segments, true, 3).played, [1, 1, 1, 1]);
 });
 
 test("marks: either order, B ≤ A swapped, too short refused, clamped to the file", () => {
@@ -329,15 +320,21 @@ test("times: shown with tenths, typed in several forms", () => {
   // Typed with a Chinese or Japanese input method: full-width colon, digits and stop.
   assert.equal(parseTime("1：15.5"), 75.5);
   assert.equal(parseTime("１：１５．５"), 75.5);
+  // Circled, superscript and other compatibility digits are not digits here.
+  assert.equal(parseTime("①:15"), null);
+  assert.equal(parseTime("1:1²"), null);
+  assert.equal(parseTime("㊿"), null);
+  assert.equal(parseTime("0x10"), null);
+  assert.equal(parseTime("1e1"), null);
   assert.equal(parseTime("1:75"), null);
   assert.equal(parseTime("abc"), null);
   assert.equal(parseTime(""), null);
   assert.equal(parseTime("1.5:10"), null);
 });
 
-test("storage round trip: order, times, repeats and enabled flags come back", () => {
+test("storage round trip: order, times and enabled flags come back", () => {
   const segments = [
-    seg(3, 50, 60, { repeat: 2 }),
+    seg(3, 50, 60),
     seg(1, 10, 20, { enabled: false }),
     seg(2, 30, 40),
   ];
@@ -365,15 +362,15 @@ test("storage keeps the most recently used files and drops what is not a segment
   assert.equal(store.files["f11"], undefined);
 
   const read = readSegments([
-    { id: 1, a: 0, b: 1, repeat: 1000, enabled: true },
-    { id: 1, a: 2, b: 3, repeat: 1, enabled: true }, // the same id again
-    { id: 2, a: 5, b: 5.1, repeat: 1, enabled: true }, // too short
-    { id: 3, a: -1, b: 3, repeat: 1, enabled: true },
+    { id: 1, a: 0, b: 1, repeat: 1000, enabled: true }, // an earlier build's field: ignored
+    { id: 1, a: 2, b: 3, enabled: true }, // the same id again
+    { id: 2, a: 5, b: 5.1, enabled: true }, // too short
+    { id: 3, a: -1, b: 3, enabled: true },
     { id: "4", a: 0, b: 3 },
     null,
     { id: 5, a: 7, b: 9 },
   ]);
-  assert.deepEqual(read, [seg(1, 0, 1, { repeat: 99 }), seg(5, 7, 9)]);
+  assert.deepEqual(read, [seg(1, 0, 1), seg(5, 7, 9)]);
   assert.deepEqual(readSegments("nonsense"), []);
   const many = Array.from({ length: MAX_SEGMENTS + 3 }, (_, i) =>
     seg(i + 1, i, i + 1),
@@ -386,7 +383,7 @@ test("storage keeps the most recently used files and drops what is not a segment
 test("a damaged segments.json keeps every file entry that still validates, and saving keeps them", () => {
   const good = {
     used: 5,
-    segments: [{ id: 1, a: 1, b: 2, repeat: 1, enabled: true }],
+    segments: [{ id: 1, a: 1, b: 2, enabled: true }],
   };
   const read = cleanStore({
     files: {
@@ -414,10 +411,7 @@ test("a damaged segments.json keeps every file entry that still validates, and s
 });
 
 test("the chain read back from session storage is checked", () => {
-  assert.deepEqual(
-    readChain({ current: 3, pass: 2, done: true }),
-    at(3, 2, true),
-  );
+  assert.deepEqual(readChain({ current: 3, pass: 2, done: true }), at(3, true));
   assert.deepEqual(readChain({ current: "x", pass: 0 }), IDLE);
   assert.deepEqual(readChain(undefined), IDLE);
 });

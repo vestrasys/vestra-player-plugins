@@ -11,27 +11,22 @@ export interface Segment {
   id: number;
   a: number;
   b: number;
-  /** How many times the segment plays before the next one (1–{@link MAX_REPEAT}). */
-  repeat: number;
   /** A deactivated segment keeps its place but is skipped. */
   enabled: boolean;
 }
 
-/** Where the chain is: the segment it plays, which of its plays, and whether it ended. */
+/** Where the chain is: the segment it plays, and whether it ended. */
 export interface Chain {
   /** The segment being played (its id), `null` before the first jump. */
   current: number | null;
-  /** Which play of `current` this is, from 1. */
-  pass: number;
   /** The last segment finished without Repeat All: no more jumps until the chain starts again. */
   done: boolean;
 }
 
-export const IDLE: Chain = { current: null, pass: 1, done: false };
+export const IDLE: Chain = { current: null, done: false };
 
 /** The shortest segment, in seconds: a shorter one would jump back before a frame was shown. */
 export const MIN_LENGTH = 0.5;
-export const MAX_REPEAT = 99;
 /** Segments per file. */
 export const MAX_SEGMENTS = 100;
 /** Files whose segments are kept, the most recently used. */
@@ -182,12 +177,11 @@ export type Step =
   | { kind: "none"; chain: Chain };
 
 /**
- * Playback reached the end of `reached`. When it is the current segment,
- * its repeats come first, then the next enabled segment in list order,
- * then (Repeat All) the first one again, or a pause and the end of the
- * chain. Any other segment was entered by the user (a seek, or playing on
- * from outside every segment): it becomes the current one, in its first
- * play, and the same rules follow.
+ * Playback reached the end of `reached` (each segment plays once per
+ * round): the next enabled segment in list order follows, then (Repeat
+ * All) the first one again, or a pause and the end of the chain. A segment
+ * other than the current one was entered by the user (a seek, or playing
+ * on from outside every segment): the same rules follow from it.
  */
 export function reach(
   segments: readonly Segment[],
@@ -196,16 +190,6 @@ export function reach(
   repeatAll: boolean,
 ): Step {
   if (!reached.enabled || chain.done) return { kind: "none", chain };
-  const now: Chain =
-    reached.id === chain.current
-      ? chain
-      : { current: reached.id, pass: 1, done: false };
-  if (now.pass < reached.repeat)
-    return {
-      kind: "seek",
-      to: reached.a,
-      chain: { ...now, pass: now.pass + 1 },
-    };
   const next =
     nextAfter(segments, reached.id) ??
     (repeatAll ? enabled(segments)[0] : undefined);
@@ -213,9 +197,9 @@ export function reach(
     return {
       kind: "seek",
       to: next.a,
-      chain: { current: next.id, pass: 1, done: false },
+      chain: { current: next.id, done: false },
     };
-  return { kind: "pause", chain: { ...now, done: true } };
+  return { kind: "pause", chain: { current: reached.id, done: true } };
 }
 
 /** The chain at its start: the first enabled segment, `undefined` without one. */
@@ -224,7 +208,7 @@ export function start(
 ): { to: number; chain: Chain } | undefined {
   const first = enabled(segments)[0];
   return first
-    ? { to: first.a, chain: { current: first.id, pass: 1, done: false } }
+    ? { to: first.a, chain: { current: first.id, done: false } }
     : undefined;
 }
 
@@ -273,7 +257,7 @@ export function append(
   if (segments.length >= MAX_SEGMENTS) return [...segments];
   return [
     ...segments,
-    { id: nextId(segments), a: range.a, b: range.b, repeat: 1, enabled: true },
+    { id: nextId(segments), a: range.a, b: range.b, enabled: true },
   ];
 }
 
@@ -333,9 +317,6 @@ export function fit(segments: Segment[], duration: number | null): Segment[] {
     .filter((s) => s.b - s.a >= MIN_LENGTH - 1e-9);
 }
 
-export const clampRepeat = (n: number) =>
-  Math.max(1, Math.min(MAX_REPEAT, Math.round(n)));
-
 // ------------------------------------------------------------------ times
 
 /**
@@ -354,10 +335,19 @@ export function clock(seconds: number, whole = false): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+/**
+ * Full-width digits, colon, stop and comma (typed with a Chinese or Japanese
+ * input method) as their ASCII forms; nothing else is changed, so circled or
+ * superscript digits stay what they are and are refused.
+ */
+export const halfWidth = (text: string) =>
+  text.replace(/[\uFF10-\uFF19\uFF1A\uFF0E\uFF0C]/g, (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+  );
+
 /** A typed time: `75`, `75.5`, `1:15`, `1:15.5`, `1:01:15`; `null` when it is not one. */
 export function parseTime(text: string): number | null {
-  // NFKC: full-width digits, colon and stop (typed with a Chinese or Japanese input method) count as ASCII ones.
-  const parts = text.normalize("NFKC").trim().replace(",", ".").split(":");
+  const parts = halfWidth(text).trim().replace(",", ".").split(":");
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d*)?$|^\.\d+$/.test(p)))
     return null;
   const nums = parts.map(Number);
@@ -376,7 +366,6 @@ export interface StoredSegment {
   id: number;
   a: number;
   b: number;
-  repeat: number;
   enabled: boolean;
 }
 
@@ -394,7 +383,8 @@ export function readSegments(value: unknown): Segment[] {
   const ids = new Set<number>();
   for (const v of value as Partial<StoredSegment>[]) {
     if (!v || typeof v !== "object") continue;
-    const { id, a, b, repeat, enabled: on } = v;
+    // Fields it does not know (an earlier build's repeat count) are ignored.
+    const { id, a, b, enabled: on } = v;
     if (
       !Number.isInteger(id) ||
       ids.has(id!) ||
@@ -409,7 +399,6 @@ export function readSegments(value: unknown): Segment[] {
       id: id!,
       a,
       b,
-      repeat: finite(repeat) ? clampRepeat(repeat) : 1,
       enabled: on !== false,
     });
     if (out.length >= MAX_SEGMENTS) break;
@@ -443,11 +432,10 @@ export function cleanStore(value: unknown): Store {
   return { files };
 }
 
-const stored = ({ id, a, b, repeat, enabled: on }: Segment): StoredSegment => ({
+const stored = ({ id, a, b, enabled: on }: Segment): StoredSegment => ({
   id,
   a,
   b,
-  repeat,
   enabled: on,
 });
 
@@ -488,7 +476,6 @@ export function readChain(value: unknown): Chain {
   if (!v || typeof v !== "object") return { ...IDLE };
   return {
     current: Number.isInteger(v.current) ? v.current! : null,
-    pass: Number.isInteger(v.pass) && v.pass! >= 1 ? v.pass! : 1,
     done: v.done === true,
   };
 }

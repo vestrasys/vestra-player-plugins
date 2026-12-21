@@ -17,7 +17,6 @@ import {
   append,
   atFileEnd,
   type Chain,
-  clampRepeat,
   cleanStore,
   clock,
   currentOf,
@@ -88,7 +87,6 @@ interface Kept {
 
 interface Draft extends Points {
   sourceId: number;
-  repeat: number;
 }
 
 /**
@@ -228,6 +226,10 @@ export default function activate(plugin: Plugin) {
   const fileEnd = plugin.trigger("file-end").enter((event) => endOfFile(event));
   // The chain ended (paused after its last segment) and playback starts again: the chain starts again too.
   const resume = plugin.trigger("resume").enter((event) => resumed(event));
+  // The player's A-B loop goes while the chain is ended: see loopCleared.
+  const loopWatch = plugin
+    .trigger("loop-cleared")
+    .leave((event) => loopCleared(event));
   // The playlist gained or lost a next item: an end at the end of the file moves (played()), so the ends are armed
   // again and a wait running now looks again.
   const nextItem = plugin
@@ -242,12 +244,11 @@ export default function activate(plugin: Plugin) {
   let draft: Draft | null = null;
   let stoppedAt: Kept["stoppedAt"] = null;
   let selected: number | null = null;
-  /** What the tab says next to the point fields (the last refusal or change), and the field a typed time was refused for. */
-  let note: Note | "repeat" | null = null;
-  let invalid: "a" | "b" | "repeat" | "" = "";
-  /** Bumped when a typed value was applied: the field closes. Bumped to put the focus on the repeat count. */
+  /** The last refusal (or change) of a point, said in the tooltip of its field, and the field it concerns. */
+  let note: Note | null = null;
+  let invalid: "a" | "b" | "" = "";
+  /** Bumped when a typed value was applied: the field closes. */
   let done = 0;
-  let focusRepeat = 0;
   /** The chapter starts of the file playing, for the mini timeline. */
   let chapters: { sourceId: number; starts: number[] } | null = null;
   let undo: Kept["undo"] = null;
@@ -413,9 +414,13 @@ export default function activate(plugin: Plugin) {
   function arm() {
     const state = player.state;
     const rate = state.rate;
-    if (on && here(state) && chain.done && enabled(segments).length)
+    if (on && here(state) && chain.done && enabled(segments).length) {
       resume.firesOn(when.playing);
-    else resume.off();
+      loopWatch.firesOn(when.looping);
+    } else {
+      resume.off();
+      loopWatch.off();
+    }
     const list =
       on && here(state) ? watchRanges(played(), chain, tailAt(rate)) : [];
     if (!list.length) {
@@ -760,8 +765,10 @@ export default function activate(plugin: Plugin) {
     )
       return;
     const at = state.position;
-    // Still where the chain left it: it starts again at the first active segment.
+    // Still where the chain left it: it starts again at the first active segment (not when the player's A-B loop
+    // was cleared while playing: nothing jumps at that moment).
     if (
+      !loopJustCleared &&
       stoppedAt?.sourceId === state.sourceId &&
       Math.abs(at - stoppedAt.at) <= RESUME_SLACK * Math.max(1, state.rate)
     )
@@ -771,11 +778,27 @@ export default function activate(plugin: Plugin) {
     const inside = played().find(
       (s) => s.enabled && at >= s.a - 0.05 && at < s.b - 0.05,
     );
-    chain = inside ? { current: inside.id, pass: 1, done: false } : { ...IDLE };
+    chain = inside ? { current: inside.id, done: false } : { ...IDLE };
     stoppedAt = null;
     changed();
     poke();
     if (!following) void follow(at, state, false);
+  }
+
+  /**
+   * The player's A-B loop was cleared after the chain ended: while playing, the chain takes over again at the next
+   * segment end reached (as after Play elsewhere), without a jump now.
+   */
+  let loopJustCleared = false;
+  async function loopCleared(event: TriggerEvent) {
+    await ready;
+    if (event.state.paused) return;
+    loopJustCleared = true;
+    try {
+      await resumed(event);
+    } finally {
+      loopJustCleared = false;
+    }
   }
 
   /**
@@ -787,7 +810,7 @@ export default function activate(plugin: Plugin) {
     stoppedAt = null;
     poke();
     const first = from
-      ? { to: from.a, chain: { current: from.id, pass: 1, done: false } }
+      ? { to: from.a, chain: { current: from.id, done: false } }
       : start(segments);
     chain = first ? first.chain : { ...IDLE };
     changed();
@@ -881,18 +904,30 @@ export default function activate(plugin: Plugin) {
       : { a: null, b: null };
   }
 
+  /** The draft as the mini timeline zooms on it: once both points are set. */
+  function draftSpan(): { id: number; a: number; b: number } | undefined {
+    if (edited()) return undefined;
+    const p = points();
+    return p.a !== null && p.b !== null
+      ? { id: -1, a: p.a, b: p.b }
+      : undefined;
+  }
+
   /** The draft of the file playing (a new one when there is none). */
   function draftHere(): Draft | null {
     if (!here() || !file) return null;
     if (!draft || draft.sourceId !== file.sourceId)
-      draft = { sourceId: file.sourceId, a: null, b: null, repeat: 1 };
+      draft = { sourceId: file.sourceId, a: null, b: null };
     return draft;
   }
 
   /** Apply what the editor worked out: to the edited segment, or to the draft. */
   function apply(placed: Placed, which: "a" | "b" | null) {
     note = placed.note;
-    invalid = placed.refused && placed.note === "outside" && which ? which : "";
+    // A refusal marks its field (a red edge, the reason in its tooltip) and is said on the video too, as a command's
+    // reason is; B cleared by an A at or after it is said there as well.
+    invalid = placed.refused && which ? which : "";
+    if (placed.note) sayNote(placed.note);
     if (!placed.refused) {
       const s = edited();
       if (s) {
@@ -912,6 +947,17 @@ export default function activate(plugin: Plugin) {
     keep();
     draw();
     plugin.update();
+  }
+
+  /** The reason of a refusal (or a change the user did not ask for) on the video. */
+  function sayNote(n: Note) {
+    if (n === "b-early")
+      say(osd.show("B must be at least {} s after A", [MIN_LENGTH]));
+    else if (n === "a-late")
+      say(osd.show("A must be at least {} s before B", [MIN_LENGTH]));
+    else if (n === "b-cleared")
+      say(osd.show("A was at or after B, so B was cleared"));
+    else say(osd.show("Type a time inside the video, like 1:15.5"));
   }
 
   /** Set A here / Set B here: the point at the playing position. */
@@ -985,8 +1031,7 @@ export default function activate(plugin: Plugin) {
     if (edited() || !draft || !here() || draft.sourceId !== file?.sourceId)
       return;
     draft[which] = null;
-    if (draft.a === null && draft.b === null && draft.repeat === 1)
-      draft = null;
+    if (draft.a === null && draft.b === null) draft = null;
     note = null;
     invalid = "";
     keep();
@@ -1007,9 +1052,17 @@ export default function activate(plugin: Plugin) {
   /** Add Segment: the draft goes to the end of the list, and the editor is empty again. */
   async function add() {
     await ready;
-    if (addBlocked() !== null) return;
+    const blocked = addBlocked();
+    if (blocked !== null) {
+      // The reason on the video, as the palette gives it.
+      if (blocked === WHY.video) say(osd.show("Open a video to mark segments"));
+      else if (blocked === WHY.editing)
+        say(osd.show("Click Done to finish editing first"));
+      else if (blocked === WHY.unset) say(osd.show("Set A and B first"));
+      else say(osd.show("A video can have up to {} segments", [MAX_SEGMENTS]));
+      return;
+    }
     const { a, b } = points() as { a: number; b: number };
-    const repeat = draft?.repeat ?? 1;
     draft = null;
     note = null;
     invalid = "";
@@ -1017,9 +1070,7 @@ export default function activate(plugin: Plugin) {
     // ended it does not: Play starts the chain again.
     const idle = on && !enabled(segments).length;
     segments = append(segments, { a, b });
-    const last = segments.length - 1;
-    segments[last] = { ...segments[last]!, repeat: clampRepeat(repeat) };
-    const added = segments[last]!;
+    const added = segments[segments.length - 1]!;
     dropRow();
     save();
     say(
@@ -1055,32 +1106,18 @@ export default function activate(plugin: Plugin) {
     plugin.update();
   }
 
-  /** The repeat count of the edited segment or of the draft. */
-  function setRepeat(n: number) {
-    const s = edited();
-    const value = clampRepeat(n);
-    if (s) {
-      if (s.repeat !== value)
-        edit(
-          segments.map((x) => (x.id === s.id ? { ...x, repeat: value } : x)),
-        );
-      return;
-    }
-    const d = draftHere();
-    if (!d) return;
-    d.repeat = value;
-    keep();
-    plugin.update();
-  }
-
   /**
-   * The zoom of the mini timeline while a segment is edited: worked out when
-   * it is selected, and kept while the segment stays inside it, so a handle
-   * does not move under the pointer after a drag.
+   * The zoom of the mini timeline while a segment is edited, or a draft has
+   * both points (its id -1): worked out when it is selected, and kept while
+   * the segment stays inside it, so a handle does not move under the pointer
+   * after a drag.
    */
   let zoom: { id: number; start: number; end: number; zoomed: boolean } | null =
     null;
-  function viewFor(length: number, s: Segment | undefined) {
+  function viewFor(
+    length: number,
+    s: { id: number; a: number; b: number } | undefined,
+  ) {
     if (!s) return viewOf(length, null);
     if (
       !zoom ||
@@ -1092,8 +1129,6 @@ export default function activate(plugin: Plugin) {
       zoom = { id: s.id, ...viewOf(length, { a: s.a, b: s.b }) };
     return zoom;
   }
-
-  const repeatOf = () => edited()?.repeat ?? draft?.repeat ?? 1;
 
   async function readChapters(state: PlayerState) {
     if (chapters?.sourceId === state.sourceId) return;
@@ -1192,26 +1227,6 @@ export default function activate(plugin: Plugin) {
   const duration = () => (here() ? player.state.duration : null);
   /** The list shows whole seconds for a file of an hour or more (the hours take the room of the tenths). */
   const whole = () => (duration() ?? 0) >= 3600;
-
-  function editRepeat(typed: string) {
-    const n = Number(
-      typed
-        .normalize("NFKC")
-        .trim()
-        .replace(/^[×x]\s*|\s*[×x]$/gi, ""),
-    );
-    // Out of range or not a whole number: refused and said next to the field, which stays open.
-    if (!Number.isInteger(n) || n < 1 || n > 99) {
-      invalid = "repeat";
-      note = "repeat";
-      return plugin.update();
-    }
-    invalid = "";
-    note = null;
-    setRepeat(n);
-    done++;
-    plugin.update();
-  }
 
   // ------------------------------------------------------------------ commands (the palette and the tab's menus; no default keys)
   const toggle = plugin.commands.add({
@@ -1421,7 +1436,7 @@ export default function activate(plugin: Plugin) {
     const s = ours ? edited() : undefined;
     const p = ours ? points() : { a: null, b: null };
     // The part of the file the mini timeline shows, and a time's place in it (0–1); -1 outside it.
-    const view = viewFor(length, s);
+    const view = viewFor(length, s ?? (ours ? draftSpan() : undefined));
     const span = view.end - view.start;
     const at = (t: number | null) =>
       t === null || !(span > 0) || t < view.start - 1e-9 || t > view.end + 1e-9
@@ -1431,7 +1446,6 @@ export default function activate(plugin: Plugin) {
       span > 0 ? Math.max(0, Math.min(1, (t - view.start) / span)) : 0;
     const current =
       shown !== null ? segments.findIndex((x) => x.id === shown) : -1;
-    const pass = current >= 0 && chain.current === shown ? chain.pass : 1;
     const starts = chapters?.sourceId === state.sourceId ? chapters.starts : [];
     const ticks = new Set<number>();
     for (const t of starts)
@@ -1452,7 +1466,6 @@ export default function activate(plugin: Plugin) {
             length:
               x.b - x.a < 60 ? (x.b - x.a).toFixed(1) : clock(x.b - x.a, long),
             seconds: x.b - x.a < 60,
-            repeat: x.repeat,
             enabled: x.enabled,
             playing: x.id === shown,
             selected: x.id === selected,
@@ -1482,8 +1495,8 @@ export default function activate(plugin: Plugin) {
       viewLength: span > 0 ? span : 0,
       whole: long,
       statusSegment: current + 1,
-      statusPass: pass,
-      statusCount: current >= 0 ? segments[current]!.repeat : 0,
+      // The player's A-B loop holds playback: the segments wait until it is cleared.
+      loopWaiting: ours && on && !!state.loop,
       statusPosition:
         position !== null && current < 0 ? clock(position, long) : "",
       // The point editor.
@@ -1494,7 +1507,6 @@ export default function activate(plugin: Plugin) {
       aAt: at(p.a),
       bAt: at(p.b),
       draftSpan: !s && complete(p),
-      repeat: ours ? repeatOf() : 1,
       canAdd: addBlocked() === null,
       full: ours && segments.length >= MAX_SEGMENTS,
       maxSegments: MAX_SEGMENTS,
@@ -1502,7 +1514,6 @@ export default function activate(plugin: Plugin) {
       minLength: String(MIN_LENGTH),
       invalid,
       done,
-      focusRepeat,
       noEnabled: on && ours && !enabled(segments).length,
       keys: {
         seta: key("set-a"),
@@ -1560,16 +1571,6 @@ export default function activate(plugin: Plugin) {
   on_("add", () => add());
   on_("select", (id: number) => select(Number(id)));
   on_("finish", () => finish());
-  on_("stepRepeat", (direction: number) =>
-    setRepeat(repeatOf() + Math.sign(Number(direction))),
-  );
-  on_("typeRepeat", (typed: string) => editRepeat(String(typed)));
-  // The ×N badge of a row: that row into the editor, the focus on its repeat count.
-  on_("editRepeatOf", (id: number) => {
-    select(Number(id));
-    focusRepeat++;
-    plugin.update();
-  });
   on_("seekTo", (id: number) => seekTo(Number(id)));
   on_("setEnabled", (id: number, value: boolean) =>
     setActive(Number(id), value === true),
@@ -1582,7 +1583,17 @@ export default function activate(plugin: Plugin) {
   on_("edgeMoved", (which: string, fraction: number) => {
     const s = edited();
     const length = duration();
-    if (!s || !length || !Number.isFinite(Number(fraction))) return;
+    if (!length || !Number.isFinite(Number(fraction))) return;
+    const end = which === "b" ? "b" : "a";
+    if (!s) {
+      // A flag of the draft: as if its time were typed.
+      const span = draftSpan();
+      if (!span) return;
+      const view = viewFor(length, span);
+      const at = view.start + Number(fraction) * (view.end - view.start);
+      apply(typePoint(points(), end, at, length, false), end);
+      return;
+    }
     const view = viewFor(length, s);
     const next = setEnd(
       segments,
@@ -1609,7 +1620,7 @@ export default function activate(plugin: Plugin) {
     );
   });
   on_("typingCancelled", () => {
-    if (!invalid && note !== "outside" && note !== "repeat") return;
+    if (!invalid) return;
     invalid = "";
     note = null;
     plugin.update();
