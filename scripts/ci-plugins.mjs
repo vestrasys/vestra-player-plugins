@@ -12,8 +12,8 @@
  * --all     every directory under plugins/ with a manifest.json
  * --base    the plugins with a changed file between <commit> and HEAD, or
  *           every plugin when a shared file changed (package.json, the lock
- *           file, tsconfig.json, the plugin CLI wrapper, the npm
- *           dependency rules, the plugin workflows). A missing, all-zero or
+ *           file, tsconfig.json, .gitattributes, the plugin CLI wrapper, the
+ *           npm dependency rules, the plugin workflows). A missing, all-zero or
  *           unknown base (a manual run, a new branch, a force push) means
  *           every plugin. Removed plugins are not listed.
  */
@@ -28,6 +28,8 @@ const SHARED = [
   "package.json",
   "package-lock.json",
   "tsconfig.json",
+  // Decides the bytes of the shader files that packages contain.
+  ".gitattributes",
   "scripts/plugin.mjs",
   "scripts/plugins.mjs",
   "scripts/plugin-deps.mjs",

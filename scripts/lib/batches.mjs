@@ -2,25 +2,25 @@
  * The plugins to test, as the workflows' matrices take them. GitHub allows
  * at most 256 jobs per matrix, so the list is split over two: the caller's
  * matrix has one entry per batch, and _plugin.yml's matrix has the plugins
- * of one batch times the three systems.
+ * of one batch times the three systems. That keeps each matrix within the
+ * limit; whether GitHub also limits the total of nested matrices is not
+ * verified.
  */
 import { appendFile } from "node:fs/promises";
 
 const MATRIX_LIMIT = 256;
 /** Plugins per batch: 85 × the three systems in _plugin.yml = 255 jobs. */
 export const BATCH = 85;
-/** The most plugins one run can test (21760). */
-export const MAX_PLUGINS = BATCH * MATRIX_LIMIT;
 
 /** `names` in arrays of at most BATCH; `[]` for no plugin. */
 export function batches(names) {
-  if (names.length > MAX_PLUGINS)
-    throw new Error(
-      `${names.length} plugins to test, but one workflow run holds at most ${MAX_PLUGINS} (${MATRIX_LIMIT} batches of ${BATCH}); split the run (scripts/lib/batches.mjs)`,
-    );
   const list = [];
   for (let i = 0; i < names.length; i += BATCH)
     list.push(names.slice(i, i + BATCH));
+  if (list.length > MATRIX_LIMIT)
+    throw new Error(
+      `${names.length} plugins to test make ${list.length} batches of ${BATCH}, but GitHub allows ${MATRIX_LIMIT} jobs per matrix (scripts/lib/batches.mjs)`,
+    );
   return list;
 }
 

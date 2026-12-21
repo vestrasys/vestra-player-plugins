@@ -22,6 +22,10 @@ name: Publish
 # own selection (scripts/build-index.mjs --list-new), and `build` refuses to
 # pack a new version of any other plugin.
 #
+# A plugin changed without a version bump is therefore not tested here (ci.yml
+# tests it). Its display fields (README, changelog, translations, icon) still
+# go into the signed index; its released package does not change.
+#
 # With no new version `plugin` is skipped, and the rest still runs: a README,
 # changelog, icon or revoked.json change needs a new signed index. A skipped
 # job makes the implicit success() of every job below it false, so each of

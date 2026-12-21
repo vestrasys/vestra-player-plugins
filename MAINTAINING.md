@@ -291,7 +291,8 @@ reusable workflow:
   ([Security review](#security-review)).
 - [`_plugin.yml`](.github/workflows/_plugin.yml), for each plugin of a batch
   (GitHub allows 256 jobs per matrix, so `scripts/lib/batches.mjs` splits the
-  list; a run holds at most 21760 plugins): its npm
+  list to keep each matrix within that; whether GitHub also limits the total
+  of nested matrices is unverified): its npm
   dependencies ([rules](#npm-dependencies)), strict type check, tests,
   `vestra-plugin pack` (every CLI command validates `manifest.json`), then
   `scripts/check-package.mjs` reads the `.vxp` and checks its manifest,
@@ -330,15 +331,20 @@ dependency-review (pull requests) ─┘
 `changes` (`scripts/ci-plugins.mjs`) lists the plugins with changed files,
 on `main` those of the push,
 or every plugin on a manual run, for a new branch, and when a
-shared file (package.json, the lock file, tsconfig.json, the plugin CLI
+shared file (package.json, the lock file, tsconfig.json, .gitattributes, the plugin CLI
 wrapper, the npm dependency rules, the plugin workflows) changed. `ci-ok` is the one check to require
 in branch protection: it fails when any job failed or was cancelled; a
 skipped job (no plugin changed) counts as passed.
 
+A plugin broken by one push to `main` is not tested again by later pushes
+that do not touch it. So look at every red run on `main`, even when the next
+one is green.
+
 [`weekly.yml`](.github/workflows/weekly.yml) (Mondays and on demand) runs
 `_plugin.yml` for every plugin with `@vestra-player/sdk@latest` installed
 over the locked version in the job (never committed), to find SDK changes
-that break a plugin early. It is the only scheduled run of every plugin.
+that break a plugin early. It is the only regular run that
+always tests every plugin.
 
 Hardening: every workflow has `permissions: {}` at the top and grants the
 minimum per job; actions are pinned by commit SHA with the version in a

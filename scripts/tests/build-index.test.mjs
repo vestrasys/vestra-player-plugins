@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import {
   cp,
@@ -11,7 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { buildIndex, newPlugins, readHosted } from "../lib/build.mjs";
 import {
@@ -375,6 +376,52 @@ test("newPlugins: what the build packs; an untested one stops it before packing"
     /not tested in this run, so not packed: plugins\/demo/,
   );
   assert.equal(packs, 0);
+});
+
+test("build-index.mjs: --list-new lists what is not released; a bad --tested is refused", async () => {
+  // The real plugins/, offline (--dry-run); every case ends before a pack.
+  const run = (...args) => {
+    const { GITHUB_OUTPUT: _, ...env } = process.env;
+    return spawnSync(
+      process.execPath,
+      [
+        resolve(import.meta.dirname, "../build-index.mjs"),
+        "--dry-run",
+        ...args,
+      ],
+      { encoding: "utf8", env },
+    );
+  };
+  const [released, ...others] = await readHosted(
+    resolve(import.meta.dirname, "../.."),
+  );
+  const file = join(work, "list-new.json");
+  const tag = `${released.id}-v${released.manifest.version}`;
+  await writeFile(
+    file,
+    JSON.stringify({ any: true, tags: { [tag]: { published: NOW } } }),
+  );
+  const list = run("--list-new", "--releases", file);
+  assert.equal(list.status, 0, list.stderr);
+  const json = /to test \(versions not released yet\): (.*)/.exec(
+    list.stdout,
+  )[1];
+  assert.deepEqual(
+    JSON.parse(json).flat(),
+    others.map(({ name }) => name),
+  );
+
+  const out = join(work, "bad-tested");
+  for (const [tested, message] of [
+    ["[]", /not tested in this run, so not packed: plugins\//],
+    ["", /JSON/],
+    ["{}", /✖/],
+  ]) {
+    const result = run("--out", out, "--tested", tested);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, message);
+    await assert.rejects(readdir(out), { code: "ENOENT" });
+  }
 });
 
 test("revoked.json is copied unchanged; an invalid one stops the build", async () => {

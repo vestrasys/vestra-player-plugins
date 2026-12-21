@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
-import { BATCH, MAX_PLUGINS, batches } from "../lib/batches.mjs";
+import { BATCH, batches } from "../lib/batches.mjs";
 
 // scripts/ci-plugins.mjs run in a scratch git repository with two plugins.
 const repository = resolve(import.meta.dirname, "../..");
@@ -67,8 +67,13 @@ test("no plugin changed: an empty list, exactly []", async () => {
 });
 
 test("a shared file selects every plugin", async () => {
-  const base = await change("package.json", "{}");
-  assert.deepEqual(await selected("--base", base), [["one", "two"]]);
+  for (const [file, text] of [
+    ["package.json", "{}"],
+    [".gitattributes", "*.glsl -text\n"],
+  ]) {
+    const base = await change(file, text);
+    assert.deepEqual(await selected("--base", base), [["one", "two"]], file);
+  }
 });
 
 test("a missing, all-zero or unknown base selects every plugin", async () => {
@@ -84,10 +89,10 @@ test("batches: every plugin once, in order, within the matrix limit", async () =
     [85, 85, 85, 45],
   );
   assert.deepEqual(batches(names).flat(), names);
-  assert.equal(batches(Array(MAX_PLUGINS).fill("p")).length, 256);
+  assert.equal(batches(Array(BATCH * 256).fill("p")).length, 256);
   assert.throws(
-    () => batches(Array(MAX_PLUGINS + 1).fill("p")),
-    /21761 plugins to test, but one workflow run holds at most 21760/,
+    () => batches(Array(BATCH * 256 + 1).fill("p")),
+    /make 257 batches of 85, but GitHub allows 256 jobs per matrix/,
   );
   // One batch times the systems and Node versions of _plugin.yml.
   const workflow = await readFile(
