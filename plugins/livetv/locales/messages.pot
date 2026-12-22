@@ -1,0 +1,228 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: zysilm.livetv 0.1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: manifest.json panel.ts:128
+msgid "Live TV"
+msgstr ""
+
+#: manifest.json
+msgid "Public TV channels from around the world in the sidebar"
+msgstr ""
+
+#: manifest.json
+msgid ""
+"Browse more than 10,000 public TV channels in the sidebar and watch one with a double-click. Search by name, choose a country or a category such as news, sports or children, and star your favorites to have them first. Before a channel opens, Live TV checks which of its sources really delivers video, and moves on to the next one when a source fails or stops. It remembers what worked on your computer; channels that failed repeatedly are dimmed and get another chance after some days.\n"
+"The channel list comes from the open iptv-org project. The plugin hosts nothing: the streams belong to third parties, can stop at any time and may be limited to their country.\n"
+"→ Sidebar: Live TV tab"
+msgstr ""
+
+#: manifest.json
+msgid "online video"
+msgstr ""
+
+#: manifest.json
+msgid "TV"
+msgstr ""
+
+#: manifest.json
+msgid "live"
+msgstr ""
+
+#: manifest.json
+msgid "IPTV"
+msgstr ""
+
+#: names.ts:65
+msgid "Animation"
+msgstr ""
+
+#: names.ts:67
+msgid "Cars"
+msgstr ""
+
+#: names.ts:68
+msgid "Business"
+msgstr ""
+
+#: names.ts:70
+msgid "Classics"
+msgstr ""
+
+#: names.ts:71
+msgid "Comedy"
+msgstr ""
+
+#: names.ts:72
+msgid "Cooking"
+msgstr ""
+
+#: names.ts:73
+msgid "Culture"
+msgstr ""
+
+#: names.ts:74
+msgid "Documentaries"
+msgstr ""
+
+#: names.ts:75
+msgid "Education"
+msgstr ""
+
+#: names.ts:76
+msgid "Entertainment"
+msgstr ""
+
+#: names.ts:77
+msgid "Family"
+msgstr ""
+
+#: names.ts:79
+msgid "General"
+msgstr ""
+
+#: names.ts:80
+msgid "Interactive"
+msgstr ""
+
+#: names.ts:81
+msgid "Children"
+msgstr ""
+
+#: names.ts:83
+msgid "Parliament"
+msgstr ""
+
+#: names.ts:84
+msgid "Lifestyle"
+msgstr ""
+
+#: names.ts:85
+msgid "Movies"
+msgstr ""
+
+#: names.ts:86
+msgid "Music"
+msgstr ""
+
+#: names.ts:87
+msgid "News"
+msgstr ""
+
+#: names.ts:88
+msgid "Outdoors"
+msgstr ""
+
+#: names.ts:90
+msgid "Community"
+msgstr ""
+
+#: names.ts:92
+msgid "Relaxation"
+msgstr ""
+
+#: names.ts:93
+msgid "Religion"
+msgstr ""
+
+#: names.ts:94
+msgid "Science"
+msgstr ""
+
+#: names.ts:95
+msgid "Series"
+msgstr ""
+
+#: names.ts:96
+msgid "Shopping"
+msgstr ""
+
+#: names.ts:97
+msgid "Sports"
+msgstr ""
+
+#: names.ts:98
+msgid "Travel"
+msgstr ""
+
+#: names.ts:99
+msgid "Weather"
+msgstr ""
+
+#: names.ts:101
+msgid "Women"
+msgstr ""
+
+#: panel.ts:105 panel.ts:185
+msgid "All categories"
+msgstr ""
+
+#: panel.ts:165 panel.ts:361
+msgid "All countries"
+msgstr ""
+
+#: panel.ts:185
+msgid "Favorites"
+msgstr ""
+
+#: panel.ts:339 tuner.ts:208
+msgid "The channel list could not be loaded."
+msgstr ""
+
+#: panel.ts:339 tuner.ts:232
+msgid "No network connection."
+msgstr ""
+
+#: panel.ts:370
+msgid "Loading channels…"
+msgstr ""
+
+#: panel.ts:374
+msgid "No favorites yet. Click the star of a channel to add it."
+msgstr ""
+
+#: panel.ts:375
+msgid "No channels found."
+msgstr ""
+
+#: sidebar.slint:279
+msgid "Search countries"
+msgstr ""
+
+#: sidebar.slint:359
+msgid "Search channels"
+msgstr ""
+
+#: sidebar.slint:521
+msgid "Favorite"
+msgstr ""
+
+#: sidebar.slint:548
+msgid "Retry"
+msgstr ""
+
+#: tuner.ts:212
+msgid "This channel is no longer in the list."
+msgstr ""
+
+#: tuner.ts:234
+msgid "No source has worked so far. Open the channel again to try the others."
+msgstr ""
+
+#: tuner.ts:235
+msgid "No source of this channel works right now."
+msgstr ""
+
+#: tuner.ts:475 tuner.ts:482
+msgid "{}: no source works right now."
+msgstr ""
+
+#: tuner.ts:483
+msgid "{}: stopped after several sources failed. Open it again to go on."
+msgstr ""
+
+#: tuner.ts:487
+msgid "{}: trying another source…"
+msgstr ""
