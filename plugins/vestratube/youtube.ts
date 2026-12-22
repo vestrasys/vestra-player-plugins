@@ -188,9 +188,13 @@ export function pickFormats(info: TubeInfo): { video: TubeFormat; audio?: TubeFo
 
 /**
  * The clients to ask, in order. VISIONOS gives direct URLs without a player
- * script or PO token (measured 2026-10-26: 1080p60 H.264 + AAC/Opus). The
- * others are fallbacks for videos VISIONOS has no formats for; their URLs
- * are probed before use, since without PO tokens YouTube often refuses them.
+ * script or PO token (measured 2026-10-26: 1080p60 H.264 + AAC/Opus), but not
+ * in every session: about 20 % of fresh anonymous sessions (30 measured
+ * 2026-12-22) answer OK and then 403 for every URL of some videos, for as long
+ * as the session lives, while a fresh session serves them (FRESH_SESSIONS). The
+ * others are fallbacks for videos VISIONOS has no formats for or keeps
+ * refusing; without PO tokens YouTube often refuses theirs too. So every URL is
+ * probed before use.
  */
 export const CLIENTS: readonly { client: string; player: boolean }[] = [
   { client: "VISIONOS", player: false },
@@ -201,6 +205,15 @@ export const CLIENTS: readonly { client: string; player: boolean }[] = [
 ];
 /** A session is renewed after this long (its visitor data ages). */
 const SESSION_MS = 30 * 60 * 1000;
+/** Fresh sessions one resolve may ask VISIONOS with after a refused one (one was enough in 9 of 10 cases, the tenth took three). */
+const FRESH_SESSIONS = 3;
+/**
+ * The probe's answer that means "not in this session". Only 403 does: it is what refused
+ * sessions were measured to give. Another failure (404, 429, 5xx) is about the URL, the
+ * network's request rate or the server; a fresh session would not help, and under a rate
+ * limit would add requests.
+ */
+const SESSION_REFUSED = 403;
 const PROBE_MS = 10_000;
 
 type Options = { factory?: TubeFactory; fetcher?: Fetcher; lang?: string };
@@ -225,10 +238,13 @@ export class YouTube {
     if (cached && Date.now() - cached.at < SESSION_MS) return cached.tube;
     const tube = this.#factory({ player, lang: this.#lang });
     this.#sessions.set(player, { tube, at: Date.now() });
-    tube.catch(() => {
-      if (this.#sessions.get(player)?.tube === tube) this.#sessions.delete(player);
-    });
+    tube.catch(() => this.#forget(player, tube));
     return tube;
+  }
+
+  /** Drop a session from the cache, unless another caller has already replaced it. */
+  #forget(player: boolean, tube: Promise<Tube>): void {
+    if (this.#sessions.get(player)?.tube === tube) this.#sessions.delete(player);
   }
 
   #offline(): TextError {
@@ -262,7 +278,7 @@ export class YouTube {
       const unread = unreadTypes(result.videos);
       if (unread.length) {
         console.error(`VestraTube: YouTube's search results could not be read (${unread.join(", ")})`);
-        if (this.#sessions.get(false)?.tube === tube) this.#sessions.delete(false);
+        this.#forget(false, tube);
         throw this.#words.error(
           "YouTube answered in a format this version of VestraTube cannot read ({}). A newer version of the plugin may fix it.",
           [unread.join(", ")],
@@ -281,18 +297,27 @@ export class YouTube {
     return { videos, more };
   }
 
-  /** Stream URLs for one video: VISIONOS first, then the fallbacks; every URL is probed once. */
+  /**
+   * Stream URLs for one video: VISIONOS first (again with fresh sessions while YouTube refuses
+   * the session), then the fallbacks; every video URL is probed once.
+   */
   async resolve(input: string, signal?: AbortSignal): Promise<MediaDescriptor> {
     const { error } = this.#words;
     const id = videoIdOf(normalizeYouTubeUrl(input, error))!;
     let refused = false;
     let failure: unknown;
-    for (const { client, player } of CLIENTS) {
+    let fresh = 0;
+    // Sessions that were refused and are not replaced: the clients after them still ask with these.
+    const spent = new Map<boolean, Promise<Tube>>();
+    for (let i = 0; i < CLIENTS.length; i++) {
+      const { client, player } = CLIENTS[i]!;
+      const attempt = client === "VISIONOS" ? fresh + 1 : 1;
       signal?.throwIfAborted();
+      const session = spent.get(player) ?? this.#session(player);
       let tube: Tube;
       let info: TubeInfo;
       try {
-        tube = await this.#session(player);
+        tube = await session;
         info = await tube.getBasicInfo(id, { client });
       } catch (caught) {
         if (isNetworkError(caught)) throw this.#offline();
@@ -327,15 +352,32 @@ export class YouTube {
             : `${label} ${codecName(picked.video.mime_type)}`;
           media = { id, title, live, client, quality, primary, ...(audio ? { audio } : {}) };
         }
-        if (await this.#reachable(media.primary, signal)) return media;
+        const { ok, status: http } = await this.#probe(media.primary, signal);
+        if (ok) return media;
         refused = true;
+        // Never the URL: it holds the user's IP address.
+        console.error(`VestraTube: YouTube refused a stream (client ${client}, video ${id}, HTTP ${http}, attempt ${attempt})`);
+        if (http !== SESSION_REFUSED) continue;
+        if (client === "VISIONOS") {
+          this.#forget(player, session);
+          if (fresh < FRESH_SESSIONS) {
+            fresh++;
+            i--; // the same client again
+            continue;
+          }
+        }
+        spent.set(player, session);
       } catch (caught) {
         if (signal?.aborted) throw caught;
         if (isNetworkError(caught)) throw this.#offline();
         failure ??= caught;
       }
     }
-    if (refused) throw error("YouTube refused this video's streams. Try again later.");
+    if (refused) {
+      // The user's Retry starts with fresh sessions.
+      for (const [player, session] of spent) this.#forget(player, session);
+      throw error("YouTube refused this video's streams. Try again later.");
+    }
     if (failure !== undefined)
       throw this.#explain(failure, (reason) =>
         this.#words.error("VestraTube could not read this video: {}. A newer version of the plugin may fix it.", [
@@ -353,14 +395,14 @@ export class YouTube {
   }
 
   /** One open-ended range request, as mpv makes: YouTube answers 403 for URLs it will not serve. */
-  async #reachable(stream: Stream, signal?: AbortSignal): Promise<boolean> {
+  async #probe(stream: Stream, signal?: AbortSignal): Promise<{ ok: boolean; status: number }> {
     const timeout = AbortSignal.timeout(PROBE_MS);
     const response = await this.fetch(stream.url, {
       headers: { ...stream.headers, Range: "bytes=0-" },
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     await response.body?.cancel().catch(() => {});
-    return response.ok;
+    return { ok: response.ok, status: response.status };
   }
 }
 

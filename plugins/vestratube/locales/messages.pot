@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: zysilm.vestratube 0.5.6\n"
+"Project-Id-Version: zysilm.vestratube 0.5.8\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
@@ -159,7 +159,7 @@ msgstr ""
 msgid "No videos found."
 msgstr ""
 
-#: panel.ts:231 panel.ts:254 youtube.ts:235
+#: panel.ts:231 panel.ts:254 youtube.ts:251
 msgid "No network connection."
 msgstr ""
 
@@ -219,34 +219,34 @@ msgstr ""
 msgid "Enter the link of a single YouTube video (watch, shorts, live or youtu.be)."
 msgstr ""
 
-#: youtube.ts:250 youtube.ts:277
+#: youtube.ts:266 youtube.ts:293
 msgid "YouTube search failed: {}"
 msgstr ""
 
-#: youtube.ts:267
+#: youtube.ts:283
 msgid "YouTube answered in a format this version of VestraTube cannot read ({}). A newer version of the plugin may fix it."
 msgstr ""
 
-#: youtube.ts:338
+#: youtube.ts:379
 msgid "YouTube refused this video's streams. Try again later."
 msgstr ""
 
-#: youtube.ts:341
+#: youtube.ts:383
 msgid "VestraTube could not read this video: {}. A newer version of the plugin may fix it."
 msgstr ""
 
-#: youtube.ts:345
+#: youtube.ts:387
 msgid "This video has no stream the player can play."
 msgstr ""
 
-#: youtube.ts:351
+#: youtube.ts:393
 msgid "YouTube asked to confirm you're not a bot. This network is flagged; try another network."
 msgstr ""
 
-#: youtube.ts:352
+#: youtube.ts:394
 msgid "YouTube: {}"
 msgstr ""
 
-#: youtube.ts:352
+#: youtube.ts:394
 msgid "YouTube can't play this video ({})."
 msgstr ""
