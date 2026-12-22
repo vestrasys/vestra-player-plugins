@@ -4,7 +4,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: manifest.json panel.ts:118
+#: manifest.json panel.ts:123
 msgid "Live TV"
 msgstr ""
 
@@ -155,27 +155,27 @@ msgstr ""
 msgid "Women"
 msgstr ""
 
-#: panel.ts:99 panel.ts:156
+#: panel.ts:99 panel.ts:161
 msgid "All countries"
 msgstr ""
 
-#: panel.ts:100 panel.ts:164
+#: panel.ts:100 panel.ts:169
 msgid "All categories"
 msgstr ""
 
-#: panel.ts:314 tuner.ts:181
+#: panel.ts:321 tuner.ts:184
 msgid "The channel list could not be loaded."
 msgstr ""
 
-#: panel.ts:314 tuner.ts:207
+#: panel.ts:321 tuner.ts:208
 msgid "No network connection."
 msgstr ""
 
-#: panel.ts:341
+#: panel.ts:348
 msgid "Loading channels…"
 msgstr ""
 
-#: panel.ts:341
+#: panel.ts:348
 msgid "No channels found."
 msgstr ""
 
@@ -191,18 +191,26 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: tuner.ts:185
+#: tuner.ts:188
 msgid "This channel is no longer in the list."
 msgstr ""
 
-#: tuner.ts:206
+#: tuner.ts:210
+msgid "No source has worked so far. Open the channel again to try the others."
+msgstr ""
+
+#: tuner.ts:211
 msgid "No source of this channel works right now."
 msgstr ""
 
-#: tuner.ts:406
+#: tuner.ts:424 tuner.ts:431
 msgid "{}: no source works right now."
 msgstr ""
 
-#: tuner.ts:410
+#: tuner.ts:432
+msgid "{}: stopped after several sources failed. Open it again to go on."
+msgstr ""
+
+#: tuner.ts:436
 msgid "{}: trying another source…"
 msgstr ""

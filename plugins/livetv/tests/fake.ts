@@ -89,8 +89,8 @@ export function sample(): Data {
 
 // ---------------------------------------------------------------- the network
 
-/** What a server says: a status, a body, an error's code, or nothing at all. */
-export type Answer = number | string | Buffer | { code: string } | "hang" | (() => Answer);
+/** What a server says: a status, a body, an error's code, a redirect, or nothing at all. */
+export type Answer = number | string | Buffer | { code: string } | { location: string } | "hang" | (() => Answer);
 
 /** The start of an MPEG transport stream. */
 export const VIDEO = Buffer.alloc(400, 0xff);
@@ -107,6 +107,9 @@ export class Net {
   open = 0;
   most = 0;
   offline = false;
+  /** A hotel's network before the login: `http:` is redirected to its page, `https:` fails on the certificate. */
+  portal = false;
+  static readonly LOGIN = "https://portal.hotel.example/login";
 
   /** `url` is a channel that plays. */
   works(url: string) {
@@ -124,7 +127,8 @@ export class Net {
   };
 
   client = (): Client => ({
-    get: async (url, { headers, signal }): Promise<Reply> => {
+    get: async (asked, { headers, signal }): Promise<Reply> => {
+      let url = asked;
       signal.throwIfAborted();
       this.requests.push({ url, headers });
       this.most = Math.max(this.most, ++this.open);
@@ -133,8 +137,20 @@ export class Net {
         await new Promise((resolve) => setTimeout(resolve, 2));
         signal.throwIfAborted();
         if (this.offline) throw Object.assign(new Error("offline"), { code: "ENOTFOUND" });
-        let answer = this.servers.get(url) ?? (url.includes("/api/blocklist.json") ? "[" : 404);
-        while (typeof answer === "function") answer = answer();
+        const look = (): Answer => {
+          if (this.portal && url.startsWith("http:")) return { location: Net.LOGIN };
+          if (this.portal) return url === Net.LOGIN ? "<!DOCTYPE html><html>Log in" : { code: "ERR_TLS_CERT_ALTNAME_INVALID" };
+          return this.servers.get(url) ?? (url.includes("/api/blocklist.json") ? "[" : 404);
+        };
+        let answer = look();
+        while (typeof answer === "function" || (typeof answer === "object" && "location" in answer)) {
+          if (typeof answer === "function") answer = answer();
+          else {
+            // As http.ts does: the reply names the address that answered in the end.
+            url = new URL(answer.location, url).href;
+            answer = look();
+          }
+        }
         if (answer === "hang")
           return await new Promise((_, reject) => {
             signal.addEventListener("abort", () => reject(signal.reason), { once: true });

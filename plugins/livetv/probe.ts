@@ -4,22 +4,22 @@ import type { Client, Reply } from "./http.ts";
 /**
  * What a check says of a source. `ok`: its first piece of video arrived.
  * `dead`: the player cannot play it now. `unsure`: the check cannot tell
- * (too slow, a certificate only the player accepts, an unknown form); the
- * player may still play it.
+ * (it stopped answering half way, a certificate chain Node cannot follow, an
+ * unknown form); the player may still play it.
  */
 export interface Verdict {
   state: "ok" | "dead" | "unsure";
   /** For the log and the tests. */
   why: string;
-  /** What it counts as in the memory of failures: 0 not at all, 2 leaves no doubt. */
-  weight: 0 | 1 | 2;
+  /** It counts in the memory of failures. Silence does not: it may be this computer's own line. */
+  counts: boolean;
   /** It ends (a recording served as a channel): its end is no failure. */
   ends?: boolean;
 }
 
-const ok = (why: string, ends = false): Verdict => ({ state: "ok", why, weight: 0, ends });
-const dead = (why: string, weight: 1 | 2): Verdict => ({ state: "dead", why, weight });
-const unsure = (why: string, weight: 0 | 1 = 0): Verdict => ({ state: "unsure", why, weight });
+const ok = (why: string, ends = false): Verdict => ({ state: "ok", why, counts: false, ends });
+const dead = (why: string, counts = true): Verdict => ({ state: "dead", why, counts });
+const unsure = (why: string): Verdict => ({ state: "unsure", why, counts: false });
 
 /** Playlists are small; a stream that never ends is recognised by its first bytes. */
 const PLAYLIST_BYTES = 1 << 20;
@@ -37,6 +37,8 @@ export function isMedia(body: Buffer): boolean {
   if (start.startsWith("ID3") || start.startsWith("FLV") || start === "OggS" || start === "WEBV") return true;
   const word = body.readUInt32BE(0);
   // Matroska, MPEG program stream; MPEG audio and AAC frames.
+  // Text in UTF-16 begins like an MPEG audio frame.
+  if (word >>> 16 === 0xfffe) return false;
   if (word === 0x1a45dfa3 || word === 0x1ba || word === 0x1b3 || word >>> 21 === 0x7ff) return true;
   // MPEG transport stream: a sync byte every 188 bytes, perhaps after a few others.
   for (let at = 0; at < 188 && at < body.length; at++)
@@ -45,7 +47,7 @@ export function isMedia(body: Buffer): boolean {
 }
 
 const isText = (body: Buffer) => !body.subarray(0, 256).includes(0) && body[0] !== 0x47;
-const isHtml = (body: Buffer) => /^\s*<(!doctype html|html|head|body)/i.test(body.toString("latin1", 0, 256));
+export const isHtml = (body: Buffer) => /^\s*<(!doctype html|html|head|body)/i.test(body.toString("latin1", 0, 256));
 
 // ---------------------------------------------------------------- HLS playlists
 
@@ -112,14 +114,14 @@ export function readPlaylist(text: string, base: string): Playlist {
 
 // ---------------------------------------------------------------- the check
 
-/** Errors of a certificate or an old TLS version: the player does not check certificates, so it may play the stream. */
+/** Certificates the player refuses as well (FFmpeg checks them): of another server, expired, signed by nobody. */
+const BAD_CERTIFICATE = new Set(["ERR_TLS_CERT_ALTNAME_INVALID", "CERT_HAS_EXPIRED", "DEPTH_ZERO_SELF_SIGNED_CERT"]);
+/** Other TLS errors: the player uses the system's certificates and its own TLS, so it may play the stream. */
 const TLS = /CERT|SELF_SIGNED|UNABLE_TO_|EPROTO|ERR_SSL|ERR_TLS/;
 
 function refused(reply: Reply, what: string): Verdict | null {
   if (reply.status >= 200 && reply.status < 300) return null;
-  // 5xx, "too many requests" and "timeout" may pass; the others are the server's word.
-  const passing = reply.status >= 500 || reply.status === 429 || reply.status === 408;
-  return dead(`${what}: HTTP ${reply.status}`, passing ? 1 : 2);
+  return dead(`${what}: HTTP ${reply.status}`);
 }
 
 /**
@@ -131,16 +133,20 @@ function refused(reply: Reply, what: string): Verdict | null {
 export async function probe(source: Source, client: Client, signal: AbortSignal, ms = 8000): Promise<Verdict> {
   const limit = AbortSignal.any([signal, AbortSignal.timeout(ms)]);
   const headers = headersOf(source);
-  const get = (url: string, bytes: number, enough?: (body: Buffer) => boolean) =>
-    client.get(url, { headers, signal: limit, limit: bytes, enough });
+  let silent = true;
+  const get = async (url: string, bytes: number, enough?: (body: Buffer) => boolean) => {
+    const reply = await client.get(url, { headers, signal: limit, limit: bytes, enough });
+    silent = false;
+    return reply;
+  };
   const playlistAt = (url: string) => get(url, PLAYLIST_BYTES, (body) => body.length >= 8 && !isText(body));
 
   async function piece({ url, encrypted, part }: Playlist["pieces"][number]): Promise<Verdict> {
     const reply = await get(url, PIECE_BYTES);
     const no = refused(reply, "video");
     if (no) return no;
-    if (!reply.body.length) return dead("video: empty", 1);
-    if (isHtml(reply.body)) return dead("video: a web page", 2);
+    if (!reply.body.length) return dead("video: empty");
+    if (isHtml(reply.body)) return dead("video: a web page");
     if (encrypted) return ok("encrypted video");
     if (part || isMedia(reply.body)) return ok("video");
     return unsure("video: unknown bytes");
@@ -150,8 +156,8 @@ export async function probe(source: Source, client: Client, signal: AbortSignal,
     const no = refused(reply, "playlist");
     if (no) return no;
     const list = readPlaylist(reply.body.toString("utf8"), reply.url);
-    if (list.protected) return dead("protected", 2);
-    if (!list.pieces.length) return dead("playlist: no video", 1);
+    if (list.protected) return dead("protected");
+    if (!list.pieces.length) return dead("playlist: no video");
     let verdict!: Verdict;
     for (const next of list.pieces) {
       verdict = await piece(next);
@@ -166,13 +172,13 @@ export async function probe(source: Source, client: Client, signal: AbortSignal,
     const no = refused(reply, "address");
     if (no) return no;
     const { body } = reply;
-    if (!body.length) return dead("address: empty", 1);
+    if (!body.length) return dead("address: empty");
     if (isMedia(body)) return ok("a plain stream");
-    if (isHtml(body)) return dead("address: a web page", 2);
+    if (isHtml(body)) return dead("address: a web page");
     const text = body.toString("utf8").replace(/^\ufeff/, "").trimStart();
     if (text.startsWith("#EXTM3U")) {
       const list = readPlaylist(text, reply.url);
-      if (list.protected && !list.pieces.length) return dead("protected", 2);
+      if (list.protected && !list.pieces.length) return dead("protected");
       if (!list.variants.length) return await media(reply);
       // The best picture, then the next one: the player leaves out a variant that does not answer.
       let verdict!: Verdict;
@@ -183,16 +189,18 @@ export async function probe(source: Source, client: Client, signal: AbortSignal,
       return verdict;
     }
     if (/<MPD[\s>]/.test(text))
-      return /<ContentProtection[\s/>]/.test(text) ? dead("protected", 2) : ok("DASH", !/type="dynamic"/.test(text));
+      return /<ContentProtection[\s/>]/.test(text) ? dead("protected") : ok("DASH", !/type="dynamic"/.test(text));
     return unsure("an unknown form");
   } catch (error) {
     signal.throwIfAborted();
     const code = String((error as { code?: unknown }).code ?? "");
-    if (limit.aborted) return unsure("no answer in time", 1);
-    if (code === "EPRIVATE") return dead("not a public server", 2);
+    // A server that says nothing at all for this long: none of those sampled played.
+    if (limit.aborted) return silent ? dead("no answer in time", false) : unsure("too slow");
+    if (code === "EPRIVATE") return dead("not a public server");
+    if (BAD_CERTIFICATE.has(code)) return dead(code);
     if (TLS.test(code)) return unsure(code);
     // Not HTTP as Node reads it: the player is more lenient.
     if (code.startsWith("HPE_")) return unsure(code);
-    return dead(code || (error as Error).message, 1);
+    return dead(code || (error as Error).message);
   }
 }

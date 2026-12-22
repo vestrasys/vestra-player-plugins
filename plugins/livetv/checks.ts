@@ -1,13 +1,14 @@
 import { type Channel, type Source, SITE } from "./data.ts";
 import type { Health } from "./health.ts";
 import type { Client, GetOptions } from "./http.ts";
-import { probe, type Verdict } from "./probe.ts";
+import { isHtml, probe, type Verdict } from "./probe.ts";
 
 /**
  * Checks sources and remembers what they say. A failure is remembered only
- * when the network is proven to have worked after it: any answer over
- * `https:` (its certificate checked, so not a hotel's login page), or else
- * one small request to the list's own host. So an outage marks nothing.
+ * when the network is proven to have worked after it: by a server that was
+ * asked over `https:` and answered itself (its certificate checked), or else
+ * by one small request to the list's own host. So neither an outage nor a
+ * hotel's login page, which redirects `http:` requests to itself, marks anything.
  */
 export class Checks {
   readonly #health: Health;
@@ -15,9 +16,9 @@ export class Checks {
   readonly #now: () => number;
   /** Addresses found to be a recording in this run. */
   readonly ends = new Set<string>();
-  /** When any server last answered: enough to tell the user that it is not the network. */
+  /** When a server that was asked last answered itself, not with a web page: enough to tell the user that it is not the network. */
   answered = -Infinity;
-  /** When an answer last came over `https:`. */
+  /** When a server asked over `https:` last answered itself. */
   #online = -Infinity;
   #asking: { since: number; answer: Promise<void> } | null = null;
   readonly #notes = new Set<Promise<void>>();
@@ -29,7 +30,7 @@ export class Checks {
     this.#now = options.now;
   }
 
-  /** A client whose https answers prove the network; `answered`: when its last request was, `null` if it failed. */
+  /** A client whose answers prove the network; `answered`: when its last request was, `null` if it failed. */
   #open(): Client & { answered: number | null } {
     const client = this.#client();
     const watched = {
@@ -37,8 +38,13 @@ export class Checks {
       get: async (url: string, options: GetOptions) => {
         watched.answered = null;
         const reply = await client.get(url, options);
-        this.answered = watched.answered = this.#now();
-        if (reply.url.startsWith("https:")) this.#online = Math.max(this.#online, watched.answered);
+        watched.answered = this.#now();
+        // Only the server that was asked proves anything; who answers after a redirect may be a login page.
+        if (new URL(reply.url).origin === new URL(url).origin) {
+          const secure = url.startsWith("https:");
+          if (secure) this.#online = Math.max(this.#online, watched.answered);
+          if (secure || !isHtml(reply.body)) this.answered = watched.answered;
+        }
         return reply;
       },
       close: () => client.close(),
@@ -83,9 +89,9 @@ export class Checks {
   }
 
   /** Remember a failure that happened at `at`, if the network worked; `noted` waits for it. */
-  failed(source: Source, weight: 1 | 2, at: number) {
+  failed(source: Source, at: number) {
     const note = this.online(at).then((online) => {
-      if (online) this.#health.failed(source, weight);
+      if (online) this.#health.failed(source);
       this.#notes.delete(note);
     });
     this.#notes.add(note);
@@ -102,9 +108,13 @@ export class Checks {
     try {
       const verdict = await probe(source, client, signal);
       if (verdict.ends) this.ends.add(source.url);
-      if (verdict.state === "ok") this.#health.succeeded(source, false);
+      if (verdict.state === "ok") {
+        this.#health.succeeded(source, false);
+        return verdict;
+      }
+      this.#health.later(source);
       // A server's own answer over https is its proof; for a failure without one it must come after it.
-      else if (verdict.weight) this.failed(source, verdict.weight, client.answered ?? this.#now());
+      if (verdict.counts) this.failed(source, client.answered ?? this.#now());
       return verdict;
     } finally {
       client.close();

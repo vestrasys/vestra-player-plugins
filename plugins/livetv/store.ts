@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { type Channel, decodeChannels, FILES, type FileName, SITE } from "./data.ts";
@@ -74,6 +74,7 @@ export class ChannelStore {
 
   /** Read the stored list, once; without one `channels` stays empty. */
   load(): Promise<void> {
+    if (!this.#loading) void this.#sweep();
     return (this.#loading ??= readFile(this.#file, "utf8").then(
       (text) => {
         const stored = decodeChannels(text);
@@ -81,6 +82,18 @@ export class ChannelStore {
       },
       () => {}, // none yet
     ));
+  }
+
+  /** Remove what a run that was killed while it saved the list left behind (not what another run saves just now). */
+  async #sweep() {
+    const { directory } = this.#options;
+    const names = await readdir(directory).catch(() => []);
+    for (const name of names) {
+      if (!/^channels\.json\.\d+\.tmp$/.test(name)) continue;
+      const file = join(directory, name);
+      const info = await stat(file).catch(() => null);
+      if (info && Date.now() - info.mtimeMs > TIMEOUT) await rm(file, { force: true }).catch(() => {});
+    }
   }
 
   /** The list is a day old (or its time lies in the future: the clock was changed), and no fetch failed just now. */

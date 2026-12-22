@@ -1,4 +1,4 @@
-import type { Plugin, PlayerState, PluginError, ResolvedMedia, StateStream, TextError, TextValue } from "@vestra-player/sdk";
+import type { Plugin, PlayerState, PluginError, ResolvedMedia, Scope, StateStream, TextError, TextValue } from "@vestra-player/sdk";
 import type { Checks } from "./checks.ts";
 import { addressOf, type Channel, headersOf, keyOf, SITE, type Source } from "./data.ts";
 import type { Health } from "./health.ts";
@@ -12,8 +12,6 @@ export const TUNING = {
   stagger: 1500,
   /** Sources asked at the same time. */
   atOnce: 3,
-  /** Sources asked for one choice. */
-  sources: 8,
   /** A source that answered this recently is opened without asking again. */
   fresh: 10 * 60_000,
   /** The player must have opened the stream after this long… */
@@ -32,7 +30,7 @@ export const TUNING = {
   proof: 3,
   /** After this long without trouble every source may be tried again. */
   settled: 60_000,
-  /** At most this many changes of source on the plugin's own account in `window`; then it gives up. */
+  /** At most this many changes of source on the plugin's own account in `window` for one opening by the user; then it gives up. */
   changes: 6,
   window: 10 * 60_000,
 };
@@ -43,6 +41,10 @@ interface Attempt {
   readonly address: string;
   /** Sources handed to the player or found dead since the last time one played well. */
   readonly tried: Set<string>;
+  /** Sources the check could not judge: not asked again, left to the player when no other is certain. */
+  readonly doubts: Set<Source>;
+  /** When the plugin changed the source by itself. */
+  changes: number[];
   /** The source the player has. */
   source: Source | null;
   /** That source is a recording: its end is the end. */
@@ -86,10 +88,10 @@ export class Tuner {
   readonly #now: () => number;
   readonly #changed: () => void;
   readonly #stop = new AbortController();
+  /** Holds the streams of the player's state: made first, so ended last when the plugin stops. */
+  readonly #streams: Scope;
   #attempt: Attempt | null = null;
   #watch: Watch | null = null;
-  /** When the plugin changed the source by itself. */
-  #changes: number[] = [];
   /** Why the last resolve failed, in the user's language (the player's error carries only a string). */
   #reason: TextValue | null = null;
 
@@ -108,6 +110,7 @@ export class Tuner {
     this.#checks = options.checks;
     this.#now = options.now;
     this.#changed = options.changed;
+    this.#streams = options.plugin.scope();
     const { player, resolvers } = options.plugin;
     resolvers.add({
       id: "channel",
@@ -190,21 +193,22 @@ export class Tuner {
     const attempt: Attempt =
       last?.again && last.address === url
         ? last
-        : { channel, address: url, tried: new Set(), source: null, ends: false, doubtful: false, played: false, again: false };
+        : { channel, address: url, tried: new Set(), doubts: new Set(), changes: [], source: null, ends: false, doubtful: false, played: false, again: false };
     this.#attempt = attempt;
     attempt.again = false;
     attempt.source = null;
     attempt.played = false;
 
     const began = this.#now();
-    const found = await this.#ask(attempt, deadline);
+    const found = await this.#ask(attempt, deadline, signal);
     signal.throwIfAborted();
     if (!found) {
       if (this.#attempt === attempt) this.#attempt = null;
       this.#renew();
-      throw this.#checks.answered >= began || (await this.#checks.online(began))
-        ? fail("No source of this channel works right now.")
-        : fail("No network connection.");
+      if (this.#checks.answered < began && !(await this.#checks.online(began))) throw fail("No network connection.");
+      throw this.#left(attempt)
+        ? fail("No source has worked so far. Open the channel again to try the others.")
+        : fail("No source of this channel works right now.");
     }
     attempt.source = found.source;
     attempt.ends = found.ends;
@@ -224,11 +228,11 @@ export class Tuner {
    * their order, a few at a time, the next one early when one is slow. When
    * none is certain, one the check could not judge is worth the player's try.
    */
-  #ask(attempt: Attempt, signal: AbortSignal): Promise<Found | null> {
+  #ask(attempt: Attempt, signal: AbortSignal, user: AbortSignal): Promise<Found | null> {
     const queue = this.#health
       .ranked(attempt.channel)
-      .filter((source) => !attempt.tried.has(source.url))
-      .slice(0, TUNING.sources);
+      .filter((source) => !attempt.tried.has(source.url));
+    const order = [...queue];
     const first = queue[0];
     if (first && this.#health.goodWithin(first, TUNING.fresh))
       return Promise.resolve({ source: first, ends: this.#checks.ends.has(first.url), doubtful: false });
@@ -236,7 +240,6 @@ export class Tuner {
     return new Promise((resolve) => {
       const run = new AbortController();
       const asked = AbortSignal.any([signal, run.signal]);
-      const doubtful: Source[] = [];
       const waiting = new Set<Source>();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const finish = (found: Found | null) => {
@@ -249,15 +252,22 @@ export class Tuner {
       };
       /** The best of those that are not known to be dead. */
       const guess = () => {
-        const source = [...doubtful, ...waiting].sort((a, b) => order.indexOf(a) - order.indexOf(b))[0];
+        const source = order.find((each) => attempt.doubts.has(each));
         return source ? { source, ends: false, doubtful: true } : null;
       };
-      const order = [...queue];
-      const late = () => finish(guess());
+      const late = () => {
+        if (user.aborted) return finish(null);
+        // Those that said nothing yet are asked last the next time; with none left to ask, one of them is the last hope.
+        const [silent] = waiting;
+        const last = queue.length || !silent || attempt.doubts.size ? guess() : { source: silent, ends: false, doubtful: true };
+        for (const source of waiting) this.#health.later(source);
+        finish(last);
+      };
       const next = () => {
         clearTimeout(timer);
         if (run.signal.aborted) return;
-        const source = waiting.size < TUNING.atOnce ? queue.shift() : undefined;
+        let source = waiting.size < TUNING.atOnce ? queue.shift() : undefined;
+        while (source && attempt.doubts.has(source)) source = queue.shift();
         if (!source) {
           if (!waiting.size) finish(guess());
           return;
@@ -268,7 +278,7 @@ export class Tuner {
           (verdict) => {
             waiting.delete(source);
             if (verdict.state === "ok") return finish({ source, ends: verdict.ends ?? false, doubtful: false });
-            if (verdict.state === "unsure") doubtful.push(source);
+            if (verdict.state === "unsure") attempt.doubts.add(source);
             else attempt.tried.add(source.url);
             next();
           },
@@ -282,6 +292,11 @@ export class Tuner {
       signal.addEventListener("abort", late, { once: true });
       next();
     });
+  }
+
+  /** A source of the channel has not had its turn yet. */
+  #left(attempt: Attempt) {
+    return attempt.channel.sources.some((source) => !attempt.tried.has(source.url));
   }
 
   /** A list a day old is fetched again also when the tab is never shown, for the next opening. */
@@ -305,7 +320,7 @@ export class Tuner {
       ticked: now,
       proven: false,
       busy: false,
-      feed: this.#plugin.player.stream((state) => this.#see(watch, state)),
+      feed: this.#streams.player.stream((state) => this.#see(watch, state)),
       timer: setInterval(() => this.#tick(watch), TUNING.tick),
     };
     this.#watch = watch;
@@ -362,6 +377,7 @@ export class Tuner {
     }
     if (watch.proven && now - watch.since > TUNING.settled && watch.attempt.tried.size > 1) {
       watch.attempt.tried.clear();
+      watch.attempt.doubts.clear();
       watch.attempt.tried.add(watch.attempt.source!.url);
     }
     const loading = watch.sourceId === null || state.phase === "loading";
@@ -371,26 +387,28 @@ export class Tuner {
     if (loading) watch.moved = now;
     if (now - (loading ? watch.since : watch.moved) < allowed) return;
     watch.busy = true;
-    void this.#stalled(watch, now - allowed);
+    void this.#stalled(watch);
   }
 
   /** The player waits for a stream that does not come. */
-  async #stalled(watch: Watch, at: number) {
+  async #stalled(watch: Watch) {
     // Without a network another source would not come either: the player goes on waiting for this one.
     const online = await this.#checks.online(this.#now());
     if (this.#watch !== watch) return;
-    if (online) return this.#lost(watch.attempt, watch.sourceId, at);
+    if (online) return this.#lost(watch.attempt, watch.sourceId, true);
     watch.moved = watch.since = this.#now();
     watch.busy = false;
   }
 
   /** The source of `attempt` failed or stopped: on to the next one, unless the user did something else meanwhile. */
-  async #lost(attempt: Attempt, sourceId: number | null, at = this.#now()) {
+  async #lost(attempt: Attempt, sourceId: number | null, slow = false) {
     const source = attempt.source!;
     this.#unwatch();
     attempt.source = null;
     if (attempt.played) attempt.tried.delete(source.url);
-    this.#checks.failed(source, 1, at);
+    // Waiting in vain may be this computer's slow line: the other sources go first, but it marks nothing.
+    if (slow || !attempt.played) this.#health.later(source);
+    if (!slow) this.#checks.failed(source, this.#now());
     // Remembered first, so that the next choice knows it; the proof of the network may take longer than is worth waiting.
     await Promise.race([this.#checks.noted(), new Promise((resolve) => setTimeout(resolve, TUNING.note))]);
     this.#changed();
@@ -399,15 +417,23 @@ export class Tuner {
     if (this.#attempt !== attempt || !now || this.#stop.signal.aborted) return;
     if (now.source !== attempt.address || (sourceId !== null && now.sourceId !== sourceId)) return this.#leave();
     const time = this.#now();
-    this.#changes = this.#changes.filter((change) => time - change < TUNING.window);
-    const left = attempt.channel.sources.some((other) => !attempt.tried.has(other.url));
-    if (!left || this.#changes.length >= TUNING.changes) {
+    attempt.changes = attempt.changes.filter((change) => time - change < TUNING.window);
+    const { text } = this.#plugin.i18n;
+    if (!this.#left(attempt)) {
       this.#leave();
-      return this.#say(this.#plugin.i18n.text("{}: no source works right now.", [attempt.channel.name]));
+      return this.#say(text("{}: no source works right now.", [attempt.channel.name]));
     }
-    this.#changes.push(time);
+    if (attempt.changes.length >= TUNING.changes) {
+      this.#leave();
+      this.#health.later(source);
+      // Its other sources had no turn yet; without others it is the one that keeps failing.
+      const others = attempt.channel.sources.some((each) => each !== source && !attempt.tried.has(each.url));
+      if (!others) return this.#say(text("{}: no source works right now.", [attempt.channel.name]));
+      return this.#say(text("{}: stopped after several sources failed. Open it again to go on.", [attempt.channel.name]));
+    }
+    attempt.changes.push(time);
     attempt.again = true;
-    this.#say(this.#plugin.i18n.text("{}: trying another source…", [attempt.channel.name]));
+    this.#say(text("{}: trying another source…", [attempt.channel.name]));
     await this.#open(attempt.address, now);
     // Refused because the user acted in between: the channel is theirs again.
     if (attempt.again && this.#attempt === attempt) this.#leave();

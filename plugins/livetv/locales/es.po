@@ -6,7 +6,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: manifest.json panel.ts:118
+#: manifest.json panel.ts:123
 #, x-machine
 msgid "Live TV"
 msgstr "TV en directo"
@@ -197,32 +197,32 @@ msgstr "El tiempo"
 msgid "Women"
 msgstr "Mujer"
 
-#: panel.ts:99 panel.ts:156
+#: panel.ts:99 panel.ts:161
 #, x-machine
 msgid "All countries"
 msgstr "Todos los países"
 
-#: panel.ts:100 panel.ts:164
+#: panel.ts:100 panel.ts:169
 #, x-machine
 msgid "All categories"
 msgstr "Todas las categorías"
 
-#: panel.ts:314 tuner.ts:181
+#: panel.ts:321 tuner.ts:184
 #, x-machine
 msgid "The channel list could not be loaded."
 msgstr "No se pudo cargar la lista de canales."
 
-#: panel.ts:314 tuner.ts:207
+#: panel.ts:321 tuner.ts:208
 #, x-machine
 msgid "No network connection."
 msgstr "No hay conexión de red."
 
-#: panel.ts:341
+#: panel.ts:348
 #, x-machine
 msgid "Loading channels…"
 msgstr "Cargando canales…"
 
-#: panel.ts:341
+#: panel.ts:348
 #, x-machine
 msgid "No channels found."
 msgstr "No se encontraron canales."
@@ -242,22 +242,32 @@ msgstr "Favorito"
 msgid "Retry"
 msgstr "Reintentar"
 
-#: tuner.ts:185
+#: tuner.ts:188
 #, x-machine
 msgid "This channel is no longer in the list."
 msgstr "Este canal ya no está en la lista."
 
-#: tuner.ts:206
+#: tuner.ts:210
+#, x-machine
+msgid "No source has worked so far. Open the channel again to try the others."
+msgstr "Ninguna fuente ha funcionado hasta ahora. Abra el canal otra vez para probar las demás."
+
+#: tuner.ts:211
 #, x-machine
 msgid "No source of this channel works right now."
 msgstr "Ninguna fuente de este canal funciona en este momento."
 
-#: tuner.ts:406
+#: tuner.ts:424 tuner.ts:431
 #, x-machine
 msgid "{}: no source works right now."
 msgstr "{}: ninguna fuente funciona en este momento."
 
-#: tuner.ts:410
+#: tuner.ts:432
+#, x-machine
+msgid "{}: stopped after several sources failed. Open it again to go on."
+msgstr "{}: detenido tras fallar varias fuentes. Ábralo de nuevo para continuar."
+
+#: tuner.ts:436
 #, x-machine
 msgid "{}: trying another source…"
 msgstr "{}: probando otra fuente…"

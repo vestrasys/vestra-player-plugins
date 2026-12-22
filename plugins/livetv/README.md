@@ -29,12 +29,15 @@ channel's sources are asked first whether they really deliver video, not only
 whether they answer, and the first one that does is played.
 
 - A source that cannot be loaded, shows nothing for about 15 seconds, stops or
-  stands still is followed by the channel's next source. When none is left, the
-  player says so.
+  stands still is followed by the channel's next source. When none is left, a
+  message says so. After six changes within ten minutes, or when no source
+  answered within 15 seconds and others are left, a message says that opening
+  the channel again goes on with the others.
 - What played on your computer in the last days is tried first, and such
   channels come first in the list. A channel whose sources all failed repeatedly
-  is dimmed and listed last; after three days it gets another chance. Without a
-  network connection nothing is counted as a failure.
+  (on separate occasions, at least ten minutes apart) is dimmed and listed last;
+  after three days it gets another chance. A server that is only slow or silent
+  does not count, and without a working network connection nothing does.
 - While the tab shows, the channels in view are checked in the background: two
   at a time, each at most once in 12 hours, and not while the player plays
   something from the network.
@@ -65,9 +68,12 @@ list. Search, favorites and what worked stay on your computer.
 
 - Vestra Player 0.11.0 or later, and an internet connection.
 - Only streams over `http` and `https`. Protected (DRM) streams cannot be
-  played. Links to addresses of the local network are refused.
+  played.
+- Links that name an address of the local network are left out of the list, and
+  the plugin's own checks never connect to one. The stream itself is opened by
+  the player, which looks up the server's name and follows redirects on its own.
 - Logos in SVG or WebP are not shown; the row has the first letter instead.
 - Streams that no channel is known of are listed under their title, without
   country and category.
-- The window's title shows the channel's address, not its name.
+- The window's title shows the channel's link, not its name.
 - No programme guide, no recording.

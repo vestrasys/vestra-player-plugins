@@ -73,18 +73,36 @@ for (const [net, bits] of [
 ] as const)
   blocked.addSubnet(net, bits, "ipv4");
 for (const [net, bits] of [
-  ["::", 127],
+  ["::", 96],
+  ["64:ff9b:1::", 48],
   ["fc00::", 7],
   ["fe80::", 10],
+  ["fec0::", 10],
   ["ff00::", 8],
 ] as const)
   blocked.addSubnet(net, bits, "ipv6");
+
+/** The IPv4 address an IPv6 one stands for (mapped, NAT64, 6to4), or `null`. */
+function embedded(address: string): string | null {
+  // The URL parser writes every spelling the same way: hexadecimal groups, one "::".
+  const text = new URL(`http://[${address.split("%")[0]}]/`).hostname.slice(1, -1);
+  const [head = "", tail] = text.split("::");
+  const groups = (part: string) => (part ? part.split(":").map((group) => parseInt(group, 16)) : []);
+  const [before, after] = [groups(head), groups(tail ?? "")];
+  const all = [...before, ...Array(8 - before.length - after.length).fill(0), ...after] as number[];
+  const dotted = (high: number, low: number) => [high >> 8, high & 255, low >> 8, low & 255].join(".");
+  const start = all.slice(0, 6).join(":");
+  if (start === `0:0:0:0:0:${0xffff}` || start === `${0x64}:${0xff9b}:0:0:0:0`) return dotted(all[6]!, all[7]!);
+  return all[0] === 0x2002 ? dotted(all[1]!, all[2]!) : null;
+}
 
 /** An IP address of the public internet. */
 export function isPublicAddress(address: string): boolean {
   const family = isIP(address);
   if (!family) return false;
-  return !blocked.check(address, family === 6 ? "ipv6" : "ipv4");
+  if (family === 4) return !blocked.check(address, "ipv4");
+  const inner = embedded(address);
+  return inner ? !blocked.check(inner, "ipv4") : !blocked.check(address, "ipv6");
 }
 
 /** Names that only a local network answers. */
@@ -294,14 +312,32 @@ export function buildChannels(
     });
   }
   if (channels.length < minimum) throw new Error(`only ${channels.length} channels in the data`);
+  return sortByName(channels);
+}
+
+/**
+ * By name without the punctuation it begins with: names that begin with a
+ * letter (Latin, then the other scripts in Unicode's own order), then those
+ * that begin with a digit, then those without either.
+ */
+function sortByName(channels: Channel[]): Channel[] {
   const { compare } = new Intl.Collator("en", { numeric: true });
-  const order = new Map(channels.map((channel) => [channel, fold(channel.name)]));
-  return channels.sort((a, b) => compare(order.get(a)!, order.get(b)!) || compare(a.country, b.country));
+  const order = new Map(
+    channels.map((channel) => {
+      const name = fold(channel.name);
+      const bare = name.replace(/^[^\p{L}\p{N}]+/u, "");
+      return [channel, { name: bare || name, group: !bare ? 2 : /^\p{N}/u.test(bare) ? 1 : 0 }] as const;
+    }),
+  );
+  return channels.sort((a, b) => {
+    const [x, y] = [order.get(a)!, order.get(b)!];
+    return x.group - y.group || compare(x.name, y.name) || compare(a.name, b.name) || compare(a.country, b.country);
+  });
 }
 
 // ---------------------------------------------------------------- the stored form
 
-const FORMAT = 1;
+const FORMAT = 2;
 
 /** The channels as this plugin stores them (JSON, the names of fields left out). */
 export function encodeChannels(channels: readonly Channel[], fetched: number): string {

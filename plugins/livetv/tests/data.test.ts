@@ -126,6 +126,18 @@ test("logos: only https PNG and JPEG of a size the player takes", () => {
   assert.equal(of(logo("Zulu.de", "https://l.example/z.png", { in_use: false })), "");
 });
 
+test("the order: by name without leading punctuation, letters first, digits after them, other scripts between", () => {
+  const names = [":24", "¡OPA!", ".red", "&TV", "24 Horas", "9X", "Élan", "Zed", "***", "Мир", "中央", "10 TV", "(A) One"];
+  const channels = build((data) => {
+    data.channels = names.map((name, n) => channel(`N${n}.de`, name));
+    data.streams = names.map((_, n) => stream(`N${n}.de`, `https://n.example/${n}`));
+  });
+  assert.deepEqual(
+    channels.map(({ name }) => name),
+    ["(A) One", "Élan", "¡OPA!", ".red", "&TV", "Zed", "Мир", "中央", "9X", "10 TV", ":24", "24 Horas", "***"],
+  );
+});
+
 test("text: one clean line of bounded length", () => {
   assert.equal(cleanText("  a\r\n\tb\u0000c\u202e\u200b "), "a b c");
   assert.equal(cleanText("می\u200cشود"), "می\u200cشود", "the joiner of Persian stays");
@@ -160,11 +172,17 @@ test("addresses of the local network are refused in every spelling", () => {
     "http://[fe80::1]/a",
     "http://[fd00::1]/a",
     "http://localhost./a",
+    "http://[::7f00:1]/a",
+    "http://[::127.0.0.1]/a",
+    "http://[64:ff9b::10.0.0.1]/a",
+    "http://[64:ff9b:1::a00:1]/a",
+    "http://[2002:c0a8:0101::1]/a",
+    "http://[fec0::1]/a",
     "file:///etc/passwd",
     "https://exa mple.org/",
   ])
     assert.equal(publicUrl(bad), null, bad);
-  for (const good of ["http://93.184.216.34:8080/a", "https://tv.example/a?b=c", "http://[2606:4700::1111]/a"])
+  for (const good of ["http://93.184.216.34:8080/a", "https://tv.example/a?b=c", "http://[2606:4700::1111]/a", "http://[64:ff9b::5db8:d822]/a", "http://[2002:5db8:d822::1]/a"])
     assert.equal(publicUrl(good), good);
   // The address range VPN and proxy programs answer with.
   assert.equal(isPublicAddress("198.18.0.7"), true);
@@ -200,7 +218,7 @@ test("the stored form gives the same channels; anything else is not read", () =>
   const channels = build();
   assert.deepEqual(decodeChannels(encodeChannels(channels, 5)), { channels, fetched: 5 });
   const text = encodeChannels(channels, 5);
-  for (const bad of ["", "{}", "null", "[]", text.slice(0, -20), text.replace('"format":1', '"format":2'), '{"format":1,"fetched":1,"channels":[[1]]}'])
+  for (const bad of ["", "{}", "null", "[]", text.slice(0, -20), text.replace('"format":2', '"format":1'), '{"format":2,"fetched":1,"channels":[[1]]}'])
     assert.equal(decodeChannels(bad), null, bad.slice(0, 30));
 });
 

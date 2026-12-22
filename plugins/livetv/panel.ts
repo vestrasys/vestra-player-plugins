@@ -100,6 +100,7 @@ export function mountPanel(
   let categories: { ids: string[]; names: TextValue[] } = { ids: [""], names: [text("All categories")] };
   let view = { first: 0, count: 0 };
 
+  let stopped = false;
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Run `work` once `ms` passed without another call for `name`. */
   const later = (name: string, ms: number, work: () => void) => {
@@ -111,6 +112,10 @@ export function mountPanel(
         work();
       }, ms),
     );
+  };
+  /** Show what changed outside a handler of the view. */
+  const draw = () => {
+    if (!stopped) plugin.update();
   };
   const keep = () =>
     later("keep", 500, () => void plugin.storage.session.set("tab", kept).catch(() => {}));
@@ -225,6 +230,7 @@ export function mountPanel(
         )
         .finally(() => {
           fetching--;
+          if (stopped) return;
           for (const old of logos.keys()) {
             if (logos.size <= LOGOS_KEPT) break;
             logos.delete(old);
@@ -232,7 +238,7 @@ export function mountPanel(
           // The next ones are of the rows in view then, not of those scrolled past.
           fetchLogos();
           placeLogos();
-          plugin.update();
+          draw();
         });
     }
   }
@@ -240,7 +246,8 @@ export function mountPanel(
   // ------------------------------------------------------------ what runs while the tab shows
 
   let visible = false;
-  let stopped = false;
+  /** Older than the cleanup below, so that the cleanup runs first when the plugin stops. */
+  const streams = plugin.scope();
   let feed: StateStream | null = null;
   /** The player loads or plays something from the network: the checks leave it the line. */
   let streaming = false;
@@ -274,7 +281,7 @@ export function mountPanel(
     if (now === visible || stopped) return;
     visible = now;
     if (visible) {
-      feed = plugin.player.stream(followed);
+      feed = streams.player.stream(followed);
       void open();
     } else {
       feed?.stop();
@@ -290,7 +297,7 @@ export function mountPanel(
     if (store.channels.length) {
       phase = "ready";
       make(false);
-      plugin.update();
+      draw();
       if (store.due) void refresh();
     } else await refresh();
   }
@@ -298,7 +305,7 @@ export function mountPanel(
   async function refresh() {
     if (!store.channels.length) {
       phase = "loading";
-      plugin.update();
+      draw();
     }
     const began = options.now();
     try {
@@ -313,7 +320,7 @@ export function mountPanel(
       phase = "failed";
       failure = online ? text("The channel list could not be loaded.") : text("No network connection.");
     }
-    plugin.update();
+    draw();
   }
 
   /** What is known of the channels, or the list itself, changed. */
@@ -323,12 +330,12 @@ export function mountPanel(
       phase = "ready";
       make(false);
     } else mark();
-    plugin.update();
+    draw();
   }
 
   // ------------------------------------------------------------ the view
 
-  panel.bind(() => ({
+  const values = panel.bind(() => ({
     rows,
     logos: slots,
     selectedIndex,
@@ -344,16 +351,18 @@ export function mountPanel(
     showY: kept.scroll,
   }));
   // On its own: it reads the player's state, which changes ten times a second while the tab shows.
-  panel.bind(() => {
+  const playing = panel.bind(() => {
     // The panel's state is read when first asked for and arrives later; the pass that follows brings it here.
     if (!!panel.state?.effective !== visible) queueMicrotask(shownOrNot);
     return { playingKey: keyOf(plugin.player.state.source) ?? "" };
   });
 
+  const bindings = [values, playing];
+
   const relist = () => {
     make(true);
     keep();
-    plugin.update();
+    draw();
   };
   panel.on("query-changed", (value: string) => {
     kept.query = value.slice(0, 200);
@@ -361,7 +370,7 @@ export function mountPanel(
     // Written back only when typing has ended: an older text arriving late would undo the newest keys.
     later("echo", PANEL.echo, () => {
       box = value;
-      plugin.update();
+      draw();
     });
   });
   panel.on("country-chosen", (index: number) => {
@@ -417,6 +426,8 @@ export function mountPanel(
     visible = false;
     background.stop();
     for (const timer of timers.values()) clearTimeout(timer);
+    // A change not shown yet would be sent to a player that has let go of the plugin.
+    for (const binding of bindings) void binding.dispose();
   });
-  return { panel, changed };
+  return { changed };
 }

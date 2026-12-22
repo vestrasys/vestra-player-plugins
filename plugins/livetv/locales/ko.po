@@ -6,7 +6,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: manifest.json panel.ts:118
+#: manifest.json panel.ts:123
 #, x-machine
 msgid "Live TV"
 msgstr "실시간 TV"
@@ -197,32 +197,32 @@ msgstr "날씨"
 msgid "Women"
 msgstr "여성"
 
-#: panel.ts:99 panel.ts:156
+#: panel.ts:99 panel.ts:161
 #, x-machine
 msgid "All countries"
 msgstr "모든 국가"
 
-#: panel.ts:100 panel.ts:164
+#: panel.ts:100 panel.ts:169
 #, x-machine
 msgid "All categories"
 msgstr "모든 카테고리"
 
-#: panel.ts:314 tuner.ts:181
+#: panel.ts:321 tuner.ts:184
 #, x-machine
 msgid "The channel list could not be loaded."
 msgstr "채널 목록을 불러오지 못했습니다."
 
-#: panel.ts:314 tuner.ts:207
+#: panel.ts:321 tuner.ts:208
 #, x-machine
 msgid "No network connection."
 msgstr "네트워크에 연결되어 있지 않습니다."
 
-#: panel.ts:341
+#: panel.ts:348
 #, x-machine
 msgid "Loading channels…"
 msgstr "채널을 불러오는 중…"
 
-#: panel.ts:341
+#: panel.ts:348
 #, x-machine
 msgid "No channels found."
 msgstr "채널을 찾을 수 없습니다."
@@ -242,22 +242,32 @@ msgstr "즐겨찾기"
 msgid "Retry"
 msgstr "다시 시도"
 
-#: tuner.ts:185
+#: tuner.ts:188
 #, x-machine
 msgid "This channel is no longer in the list."
 msgstr "이 채널은 더 이상 목록에 없습니다."
 
-#: tuner.ts:206
+#: tuner.ts:210
+#, x-machine
+msgid "No source has worked so far. Open the channel again to try the others."
+msgstr "지금까지 작동한 소스가 없습니다. 채널을 다시 열면 나머지를 시도합니다."
+
+#: tuner.ts:211
 #, x-machine
 msgid "No source of this channel works right now."
 msgstr "현재 이 채널의 소스가 모두 작동하지 않습니다."
 
-#: tuner.ts:406
+#: tuner.ts:424 tuner.ts:431
 #, x-machine
 msgid "{}: no source works right now."
 msgstr "{}: 현재 작동하는 소스가 없습니다."
 
-#: tuner.ts:410
+#: tuner.ts:432
+#, x-machine
+msgid "{}: stopped after several sources failed. Open it again to go on."
+msgstr "{}: 여러 소스가 실패하여 중지했습니다. 계속하려면 다시 여세요."
+
+#: tuner.ts:436
 #, x-machine
 msgid "{}: trying another source…"
 msgstr "{}: 다른 소스를 시도하는 중…"

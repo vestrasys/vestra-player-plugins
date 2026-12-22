@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -418,7 +418,7 @@ test("a slow source does not hold up the next one; one that no check can judge g
     assert.ok(Date.now() - began < 2000);
 
     net.servers.set(A(2), 404);
-    net.servers.set(A(1), { code: "CERT_HAS_EXPIRED" });
+    net.servers.set(A(1), { code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" });
     host.openElsewhere("/movie.mkv");
     // What answered a moment ago is opened at once; fails there; then the doubtful one is tried.
     player.broken.add(A(2));
@@ -540,10 +540,12 @@ test("a recording served as a channel ends without a retry", async () => {
   }
 });
 
-test("a source that fails again and again does not loop for ever", async () => {
+test("a source that fails again and again does not loop for ever, and costs other channels nothing", async () => {
   const changes = TUNING.changes;
   TUNING.changes = 3;
-  const { host, net, player, stop } = await start();
+  const net = new Net();
+  net.data.streams.push(stream("Zulu.de", "https://z.example/2.m3u8"));
+  const { host, player, stop } = await start({ net });
   try {
     net.works(A(1));
     await listed(host);
@@ -555,9 +557,21 @@ test("a source that fails again and again does not loop for ever", async () => {
       await host.settle();
       host.setSource({ phase: "error", terminalReason: { failed: "gone" } });
     }
-    await eventually(host, () => assert.equal(host.osd.at(-1), "Alpha Nachrichten: no source works right now."));
+    // The other two sources had no turn.
+    const last = "Alpha Nachrichten: stopped after several sources failed. Open it again to go on.";
+    await eventually(host, () => assert.equal(host.osd.at(-1), last));
     await pause(50);
     assert.equal(player.given.length, 4);
+    // The limit is this opening's: another channel, and this one opened again, start anew.
+    net.works("https://z.example/1.m3u8");
+    net.works("https://z.example/2.m3u8");
+    player.broken.add("https://z.example/1.m3u8");
+    host.mounted().emit("play", "Zulu.de");
+    await eventually(host, () => assert.equal(player.given.at(-1)!.url, "https://z.example/2.m3u8"));
+    await eventually(host, () => assert.equal(host.source.phase, "ready"));
+    net.works(A(2));
+    host.mounted().emit("play", "Alpha.de");
+    await eventually(host, () => assert.equal(player.given.at(-1)!.url, A(2)));
   } finally {
     TUNING.changes = changes;
     await stop();
@@ -664,8 +678,14 @@ test("what played here comes first, what failed repeatedly sinks and is dimmed, 
   first.host.mounted().emit("play", "Alpha.de");
   await eventually(first.host, () => assert.equal(first.host.source.phase, "ready"));
   first.player.plays(4);
-  // Beta's only source says 404, which leaves no doubt.
-  await first.player.open("https://iptv-org.github.io/channels/fr/Beta");
+  // Beta's only source says 404: trying again at once is no second occasion, an hour later is.
+  const beta = "https://iptv-org.github.io/channels/fr/Beta";
+  await first.player.open(beta);
+  await first.player.open(beta);
+  await first.host.settle(50);
+  assert.equal(row(first.host, "Beta.fr")!.failed, false);
+  clock.ahead = HOUR;
+  await first.player.open(beta);
   await eventually(first.host, () => assert.equal(row(first.host, "Beta.fr")!.failed, true));
   assert.equal(keys(first.host)[1], "Beta.fr", "the order changes only with the next list");
   await first.host.settle(2100);
@@ -682,7 +702,7 @@ test("what played here comes first, what failed repeatedly sinks and is dimmed, 
   assert.equal(second.player.given[0]!.url, A(3), "the source that played is asked first");
   await second.stop();
 
-  clock.ahead = 3 * DAY + HOUR;
+  clock.ahead = 3 * DAY + 2 * HOUR;
   const third = await start({ net, dataDirectory: data, clock });
   await listed(third.host);
   assert.equal(row(third.host, "Beta.fr")!.failed, false, "another chance");
@@ -720,23 +740,116 @@ test("a source that answered a moment ago is opened without asking again", async
   }
 });
 
+/** Everything that was tried has been written down, and it is nothing. */
+async function unmarked(host: TestHost) {
+  await host.settle(2100);
+  assert.deepEqual(await health(host), []);
+  assert.ok(rows(host).every(({ failed }) => !failed));
+}
+
 test("without a network nothing is marked as failed, by playing or by the background checks", async () => {
-  const { host, net, player, stop } = await start();
+  const clock = { ahead: 0 };
+  const { host, net, player, stop } = await start({ clock });
   try {
     await listed(host);
     net.offline = true;
     view(host);
-    await pause(150);
+    await eventually(host, () => assert.ok(asked(net, "a.example") > 0, "the background checks tried"));
+    await pause(50);
+    await unmarked(host);
+    clock.ahead = HOUR;
     assert.equal(await player.open(ALPHA), "No network connection.");
     assert.equal(await player.open(ALPHA), "No network connection.");
-    await host.settle(2100);
-    assert.deepEqual(await health(host), []);
-    assert.ok(rows(host).every(({ failed }) => !failed));
+    await unmarked(host);
     // The network is back: the same failures count.
     net.offline = false;
     assert.equal(await player.open(ALPHA), "No source of this channel works right now.");
+    clock.ahead = 2 * HOUR;
+    assert.equal(await player.open(ALPHA), "No source of this channel works right now.");
     await eventually(host, () => assert.equal(row(host, "Alpha.de")!.failed, true));
   } finally {
+    await stop();
+  }
+});
+
+test("behind a hotel's login page nothing is marked, and it is called the network's fault", async () => {
+  const clock = { ahead: 0 };
+  const net = new Net();
+  for (const each of net.data.streams) each.url = String(each.url).replace("https:", "http:");
+  const { host, player, stop } = await start({ net, clock });
+  try {
+    await listed(host);
+    net.portal = true;
+    for (clock.ahead of [0, HOUR]) {
+      view(host);
+      const before = net.requests.length;
+      await eventually(host, () => assert.ok(net.requests.length > before));
+      await pause(100);
+      assert.equal(await player.open(ALPHA), "No network connection.");
+    }
+    await unmarked(host);
+    // Logged in: the channels are checked and play.
+    net.portal = false;
+    net.works("http://a.example/1.m3u8");
+    assert.equal(await player.open(ALPHA), null);
+  } finally {
+    await stop();
+  }
+});
+
+test("a server that says nothing, or a stream too slow to show, dims no channel however often", async () => {
+  patience(150);
+  const clock = { ahead: 0 };
+  const net = new Net();
+  net.data.streams.find(({ channel }) => channel === "Beta.fr")!.url = "https://b.example/slow.m3u8";
+  net.works("https://b.example/slow.m3u8");
+  const { host, player, stop } = await start({ net, clock });
+  try {
+    player.frozen.add("https://b.example/slow.m3u8");
+    await listed(host);
+    for (clock.ahead of [0, HOUR, 2 * HOUR]) {
+      const said = host.osd.length;
+      host.mounted().emit("play", "Beta.fr");
+      await eventually(host, () => assert.equal(host.osd.length, said + 1));
+      assert.equal(host.osd.at(-1), "Béta Télé: no source works right now.");
+    }
+    await host.settle(2100);
+    assert.ok((await health(host)).every(([, bad]) => bad === 0));
+    assert.equal(row(host, "Beta.fr")!.failed, false);
+  } finally {
+    quick();
+    await stop();
+  }
+});
+
+test("a channel with many sources: all have their turn, and when the time is up the next opening goes on with the rest", async () => {
+  const choose = TUNING.choose;
+  const net = new Net();
+  const many = (n: number) => `https://m.example/${n}.m3u8`;
+  net.data.streams.push(...Array.from({ length: 15 }, (_, n) => stream("Zulu.de", many(n + 1))));
+  net.works(many(15));
+  const zulu = "https://iptv-org.github.io/channels/de/Zulu";
+  const { host, player, stop } = await start({ net });
+  try {
+    await listed(host);
+    assert.equal(await player.open(zulu), null);
+    assert.equal(player.given.at(-1)!.url, many(15));
+
+    // The first two say nothing until the time is up.
+    net.servers.set(A(1), "hang");
+    net.servers.set(A(2), "hang");
+    TUNING.choose = 60;
+    TUNING.atOnce = 2;
+    assert.equal(await player.open(ALPHA), "No source has worked so far. Open the channel again to try the others.");
+    net.works(A(3));
+    TUNING.choose = 5000;
+    const before = net.requests.length;
+    assert.equal(await player.open(ALPHA), null);
+    assert.equal(net.requests[before]!.url, A(3), "the one that had no turn is first");
+    assert.equal(player.given.at(-1)!.url, A(3));
+  } finally {
+    TUNING.choose = choose;
+    TUNING.atOnce = 3;
     await stop();
   }
 });
@@ -777,9 +890,10 @@ test("background checks: only the rows in view, few at a time, once in a long wh
     assert.equal(net.requests.length, 0, "nothing in view yet");
     net.works("https://c10.de.example/live.m3u8");
     view(host, 0, 8);
-    await eventually(host, () => assert.equal(rows(host).filter(({ failed }) => failed).length, 7));
     const servers = () => new Set(net.requests.map(({ url }) => new URL(url).hostname)).size;
-    assert.equal(servers(), 8);
+    await eventually(host, () => assert.equal(servers(), 8));
+    await pause(30);
+    assert.ok(rows(host).every(({ failed }) => !failed), "once is not repeatedly");
     assert.ok(net.most <= BACKGROUND.atOnce, `${net.most} at a time`);
     assert.equal(keys(host)[0], "C10.de", "the rows keep their places");
     // The same rows again: checked not long ago.
@@ -794,7 +908,8 @@ test("background checks: only the rows in view, few at a time, once in a long wh
     assert.equal(servers(), 16);
     clock.ahead = BACKGROUND.every + 1000;
     view(host, 0, 8);
-    await eventually(host, () => assert.ok(net.requests.length >= requests + 8 + 8));
+    await eventually(host, () => assert.equal(rows(host).filter(({ failed }) => failed).length, 7));
+    assert.equal(keys(host)[0], "C10.de", "the dimmed rows keep their places");
   } finally {
     await stop();
   }
@@ -886,6 +1001,24 @@ test("with the tab hidden the plugin runs only while a channel plays", async () 
   }
 });
 
+test("what a run killed while saving left behind is removed, what another run saves just now is not", async () => {
+  const data = await mkdtemp(join(tmpdir(), "livetv-"));
+  const [stale, young] = ["channels.json.11.tmp", "channels.json.12.tmp"];
+  await writeFile(join(data, stale), "x");
+  await writeFile(join(data, young), "x");
+  const old = new Date(Date.now() - HOUR);
+  await utimes(join(data, stale), old, old);
+  const { host, stop } = await start({ dataDirectory: data });
+  try {
+    await listed(host);
+    const names = await readdir(data);
+    assert.deepEqual([names.includes(stale), names.includes(young)], [false, true]);
+  } finally {
+    await stop();
+    await rm(data, { recursive: true, force: true });
+  }
+});
+
 test("stopping ends the download, the checks and the search for a source, and leaves no file behind", async () => {
   const net = new Net();
   for (const { url } of net.data.streams) net.servers.set(url as string, "hang");
@@ -912,8 +1045,11 @@ test("stopping ends the download, the checks and the search for a source, and le
       fetching(url),
       new Promise<never>((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))),
     ])) as typeof slow.fetch;
-  const second = await start({ net: slow });
+  const data = await mkdtemp(join(tmpdir(), "livetv-"));
+  const second = await start({ net: slow, dataDirectory: data });
   await eventually(second.host, () => assert.equal(slow.downloads.length, 1));
   assert.equal(prop(second.host, "message"), "Loading channels…");
   await second.stop();
+  assert.deepEqual((await readdir(data)).filter((name) => name.startsWith("channels")), []);
+  await rm(data, { recursive: true, force: true });
 });
