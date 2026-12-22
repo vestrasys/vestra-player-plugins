@@ -27,6 +27,7 @@ Nothing else: the YouTube part is the open-source library [youtubei.js](https://
 - Videos are played and downloaded at up to 1080p (H.264 preferred), with the original audio track.
 - Videos that need a sign-in, membership or payment, age-restricted, private, region-locked and DRM videos are not supported; YouTube's reason is shown. Live videos play but cannot be downloaded.
 - On some networks (VPNs, data centres) YouTube asks to confirm that you are not a bot; the plugin cannot answer that without a sign-in, so try another network.
+- YouTube refuses some videos' streams at random. The plugin asks again by itself a few times; if it still reports that YouTube refused the streams, play the video again.
 - YouTube changes often. When playback or search stops working, an update of the plugin (following youtubei.js) usually fixes it.
 - A stream link lasts about six hours: a video paused longer than that stops; play it again from the list.
 - Whole playlists and channels are not supported.

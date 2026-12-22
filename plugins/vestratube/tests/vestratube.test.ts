@@ -93,8 +93,7 @@ const format = (fields: Partial<TubeFormat> & { deciphered?: string }): TubeForm
   };
 };
 /** What VISIONOS answers today: video-only and audio-only formats with direct URLs. */
-function visionos(id: string, title = `Title ${id}`): TubeInfo {
-  const cdn = `https://cdn.test/${id}`;
+function visionos(id: string, title = `Title ${id}`, cdn = `https://cdn.test/${id}`): TubeInfo {
   return {
     playability_status: { status: "OK" },
     basic_info: { title, is_live: false },
@@ -167,8 +166,8 @@ type FakeTube = {
   /** getBasicInfo calls: "<client> <id>". */
   infos: string[];
   searches: string[];
-  /** The answer per client (a function of the id), or an error to throw. */
-  clients: Map<string, ((id: string) => TubeInfo) | Error>;
+  /** The answer per client (a function of the id and the session's number, from 1), or an error to throw. */
+  clients: Map<string, ((id: string, session: number) => TubeInfo) | Error>;
   results: (query: string) => TubeSearch | Promise<TubeSearch>;
 };
 function page(numbers: number[], next?: () => TubeSearch | Promise<TubeSearch>): TubeSearch {
@@ -189,7 +188,7 @@ function fakeTube(): FakeTube {
     clients: new Map([["VISIONOS", (id: string) => visionos(id)]]),
     results: () => page([1, 2, 3]),
     factory: async ({ player }) => {
-      tube.sessions.push(player);
+      const session = tube.sessions.push(player);
       return {
         session: { player: player ? PLAYER_SCRIPT : undefined },
         search: async (query) => {
@@ -201,7 +200,7 @@ function fakeTube(): FakeTube {
           const answer = tube.clients.get(client);
           if (answer instanceof Error) throw answer;
           return answer
-            ? answer(id)
+            ? answer(id, session)
             : {
                 playability_status: { status: "OK" },
                 basic_info: {},
@@ -523,7 +522,7 @@ test("the manifest's display texts are English with a Simplified Chinese transla
   const manifest = JSON.parse(await readFile(new URL("manifest.json", directory), "utf8"));
   assert.equal(manifest.id, "zysilm.vestratube", "the id matches the plugin name");
   assert.equal(manifest.name, "VestraTube");
-  assert.equal(manifest.version, "0.5.7");
+  assert.equal(manifest.version, "0.5.8");
   assert.equal(manifest.icon, "assets/icon.png", "store icon");
   assert.equal(manifest.minPlayerVersion, "0.11.0", "images in rows (0.5.1); rows kept in place when the length changes (0.5.4); no declarations (0.9.0); SDK 1.11 (0.11.0)");
   assert.equal(manifest.capabilities, undefined, "no declarations (SDK 1.9.0): the sidebar mounts without ui.mount");
@@ -1409,6 +1408,135 @@ test("resolver failures: offline, every stream refused, the library failing, no 
       })),
     "这个视频没有播放器能播放的流。",
   );
+});
+
+/**
+ * YouTube refusing whole sessions: VISIONOS's URLs name the session they came from, and the CDN
+ * answers `status` for those of a session (its number, from 1) that `refuses` picks.
+ */
+function refusingSessions(refuses: (session: number, id: string) => boolean, status = 403) {
+  const tube = fakeTube();
+  const net = fakeNet();
+  tube.clients.set("VISIONOS", (id, session) => {
+    const cdn = `https://cdn.test/s${session}/${id}`;
+    net.files.set(`${cdn}/299`, refuses(session, id) ? status : bytes(10, 1));
+    return visionos(id, "Title", cdn);
+  });
+  return { tube, net, youtube: new YouTube(zh, { factory: tube.factory, fetcher: net.fetch }) };
+}
+/** A promise resolved from outside. */
+function gate() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => (resolve = done));
+  return { promise, resolve };
+}
+const REFUSED = "YouTube 拒绝提供这个视频的流，请稍后再试。";
+const refusal = (client: string, id: string, attempt: number, status = 403) =>
+  `VestraTube: YouTube refused a stream (client ${client}, video ${id}, HTTP ${status}, attempt ${attempt})`;
+
+test("a refused session is replaced by a fresh one, which later videos and searches use too", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const { tube, youtube } = refusingSessions((session) => session === 1);
+  const media = await youtube.resolve(watchUrl(vid(1)));
+  assert.equal(media.client, "VISIONOS");
+  assert.equal(media.primary.url, `https://cdn.test/s2/${vid(1)}/299`);
+  assert.equal(media.audio!.url, `https://cdn.test/s2/${vid(1)}/251`, "both streams from the fresh session");
+  assert.equal((await youtube.resolve(watchUrl(vid(2)))).primary.url, `https://cdn.test/s2/${vid(2)}/299`);
+  await youtube.search("anything");
+  assert.deepEqual(tube.sessions, [false, false]);
+  assert.deepEqual(tube.infos, [`VISIONOS ${vid(1)}`, `VISIONOS ${vid(1)}`, `VISIONOS ${vid(2)}`]);
+  assert.deepEqual(
+    log.mock.calls.map((call) => call.arguments),
+    [[refusal("VISIONOS", vid(1), 1)]],
+  );
+});
+
+test("every session refused: three fresh ones, then the fallbacks, then the error; the next try starts fresh", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  let refusing = true;
+  const { tube, net, youtube } = refusingSessions(() => refusing);
+  const id = vid(1);
+  const askedIn: string[] = [];
+  for (const client of ["TV_SIMPLY", "IOS", "ANDROID_VR"])
+    tube.clients.set(client, (video, session) => {
+      askedIn.push(`${client} s${session}`);
+      const url = `https://cdn.test/${client}?ip=203.0.113.7`;
+      net.files.set(url, 403);
+      return {
+        basic_info: { title: "Title" },
+        streaming_data: {
+          formats: [format({ url, mime_type: "video/mp4", has_video: true, has_audio: true, height: 360 })],
+          adaptive_formats: [],
+        },
+      };
+    });
+  await assert.rejects(youtube.resolve(watchUrl(id)), (error) => shown(error) === REFUSED);
+  assert.deepEqual(
+    tube.infos,
+    ["VISIONOS", "VISIONOS", "VISIONOS", "VISIONOS", "TV_SIMPLY", "WEB_EMBEDDED", "IOS", "ANDROID_VR"].map(
+      (client) => `${client} ${id}`,
+    ),
+  );
+  assert.deepEqual(tube.sessions, [false, false, false, false, true], "the first, three fresh ones, the player script's");
+  assert.deepEqual(askedIn, ["TV_SIMPLY s5", "IOS s4", "ANDROID_VR s4"], "the fallbacks make no further session");
+  const lines = log.mock.calls.map((call) => call.arguments.join(" "));
+  assert.deepEqual(lines, [
+    ...[1, 2, 3, 4].map((attempt) => refusal("VISIONOS", id, attempt)),
+    ...["TV_SIMPLY", "IOS", "ANDROID_VR"].map((client) => refusal(client, id, 1)),
+  ]);
+  for (const line of lines) assert.doesNotMatch(line, /https?:|cdn\.test|203\.0\.113\.7/, "no URL, no IP address");
+
+  // Retry: no refused session is left.
+  refusing = false;
+  assert.equal((await youtube.resolve(watchUrl(id))).primary.url, `https://cdn.test/s6/${id}/299`);
+  assert.deepEqual(tube.sessions.slice(5), [false]);
+});
+
+test("a resolve that learns late that its session is refused leaves the session another one made", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { tube, net } = refusingSessions((session) => session === 1);
+  const late = gate();
+  const probing = gate();
+  const youtube = new YouTube(zh, {
+    factory: tube.factory,
+    fetcher: async (input, init) => {
+      if (String(input) === `https://cdn.test/s1/${vid(2)}/299`) {
+        probing.resolve();
+        await late.promise;
+      }
+      return net.fetch(input, init);
+    },
+  });
+  const second = youtube.resolve(watchUrl(vid(2)));
+  await probing.promise;
+  // Shares session 1, is refused and makes session 2, while the other still waits for its probe.
+  assert.equal((await youtube.resolve(watchUrl(vid(1)))).primary.url, `https://cdn.test/s2/${vid(1)}/299`);
+  late.resolve();
+  assert.equal((await second).primary.url, `https://cdn.test/s2/${vid(2)}/299`, "asks again with session 2");
+  assert.equal((await youtube.resolve(watchUrl(vid(3)))).primary.url, `https://cdn.test/s2/${vid(3)}/299`);
+  assert.deepEqual(tube.sessions, [false, false]);
+});
+
+test("an abort between two attempts ends the resolve: no fresh session, no fallback", async (t) => {
+  const { tube, youtube } = refusingSessions((session) => session === 1);
+  const abort = new AbortController();
+  // The refusal is logged after the probe's answer and before the next attempt.
+  const log = t.mock.method(console, "error", () => abort.abort());
+  await assert.rejects(youtube.resolve(watchUrl(vid(1)), abort.signal), { name: "AbortError" });
+  assert.equal(log.mock.callCount(), 1);
+  assert.deepEqual(tube.sessions, [false]);
+  assert.deepEqual(tube.infos, [`VISIONOS ${vid(1)}`]);
+  // The refused session is gone all the same.
+  assert.equal((await youtube.resolve(watchUrl(vid(1)))).primary.url, `https://cdn.test/s2/${vid(1)}/299`);
+});
+
+test("only 403 is about the session: another HTTP error goes to the next client and keeps the session", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const { tube, youtube } = refusingSessions((_, id) => id === vid(1), 429);
+  await assert.rejects(youtube.resolve(watchUrl(vid(1))), (error) => shown(error) === REFUSED);
+  assert.deepEqual(tube.sessions, [false, true]);
+  assert.deepEqual(log.mock.calls[0]!.arguments, [refusal("VISIONOS", vid(1), 1, 429)]);
+  assert.equal((await youtube.resolve(watchUrl(vid(2)))).primary.url, `https://cdn.test/s1/${vid(2)}/299`);
 });
 
 test("a live video plays its HLS manifest", async () => {

@@ -1,6 +1,6 @@
 {
   "id": "zysilm.vestratube",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "apiVersion": "vestra/1",
   "entry": "main.ts",
   "name": "VestraTube",
