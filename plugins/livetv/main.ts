@@ -1,5 +1,6 @@
 import type { Plugin } from "@vestra-player/sdk";
 import { Checks } from "./checks.ts";
+import type { Channel } from "./data.ts";
 import { Health } from "./health.ts";
 import { type Client, createClient } from "./http.ts";
 import { mountPanel } from "./panel.ts";
@@ -36,15 +37,29 @@ export default async function activate(
   const health = new Health(plugin.storage, now);
   const checks = new Checks({ health, client: outside.client, now });
   let changed = () => {};
-  const tuner = new Tuner({ plugin, store, health, checks, now, changed: () => changed() });
+  /** The channel watched last (its key), for the next start of the player. */
+  const last = plugin.storage.json<{ channel: string }>("last", {
+    defaults: { channel: "" },
+    validate: (value): value is { channel: string } =>
+      typeof (value as { channel?: unknown } | null)?.channel === "string",
+  });
+  const played = ({ key }: Channel) => {
+    if (last.value.channel !== key) last.save({ channel: key });
+  };
+  const tuner = new Tuner({ plugin, store, health, checks, now, played, changed: () => changed() });
   plugin.onDispose(() => {
     checks.close();
     return store.close();
   });
 
-  const [kept] = await Promise.all([
-    plugin.storage.session.get("tab").catch(() => undefined),
+  const { session } = plugin.storage;
+  const [kept, started] = await Promise.all([
+    session.get("tab").catch(() => undefined),
+    session.get("last").catch(() => undefined),
     plugin.player.read(),
   ]);
-  ({ changed } = mountPanel(plugin, { store, health, checks, now, kept, play: (channel) => tuner.play(channel) }));
+  // The one of this start of the player: a start of the plugin alone (after standby) moves no row.
+  const first = typeof started === "string" ? started : last.value.channel;
+  if (first !== started) void session.set("last", first).catch(() => {});
+  ({ changed } = mountPanel(plugin, { store, health, checks, now, kept, last: first, play: (channel) => tuner.play(channel) }));
 }

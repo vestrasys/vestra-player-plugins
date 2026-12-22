@@ -3,8 +3,8 @@ import type { ImageRef, Plugin, StateStream, TextValue } from "@vestra-player/sd
 import { Background, type Checks } from "./checks.ts";
 import { type Channel, keyOf } from "./data.ts";
 import type { Health } from "./health.ts";
-import { categoryNames, countryNames } from "./names.ts";
-import { type Filter, select } from "./search.ts";
+import { categoryNames, type Country, countryNames, countryOf, englishCountryNames, findCountries } from "./names.ts";
+import { FAVOURITES, type Filter, select } from "./search.ts";
 import type { ChannelStore } from "./store.ts";
 
 /** Logos kept for the rows around the view: row `i` looks in slot `i mod LOGO_SLOTS` (sidebar.slint has the same number). */
@@ -70,6 +70,8 @@ export function mountPanel(
     checks: Checks;
     now: () => number;
     kept: unknown;
+    /** The channel watched last when the player started, "" for none: first in the whole list, and selected at the start. */
+    last: string;
     play: (channel: Channel) => Promise<void>;
   },
 ) {
@@ -85,7 +87,7 @@ export function mountPanel(
 
   const kept: Kept = isKept(options.kept)
     ? options.kept
-    : { query: "", country: "", category: "", selected: "", scroll: 0 };
+    : { query: "", country: "", category: "", selected: options.last, scroll: 0 };
   /** The text the search box was last given; what is typed reaches it only once typing has ended. */
   let box = kept.query;
   let phase: "loading" | "ready" | "failed" = "loading";
@@ -96,7 +98,10 @@ export function mountPanel(
   let rows: Row[] = [];
   let selectedIndex = -1;
   let scrollTop = 0;
-  let countries: { codes: string[]; names: TextValue[] } = { codes: [""], names: [text("All countries")] };
+  let countries: Country[] = [];
+  /** The rows of the open country list, and the text they were found for. */
+  let countryRows: { key: string; name: TextValue }[] = [];
+  let countryQuery = "";
   let categories: { ids: string[]; names: TextValue[] } = { ids: [""], names: [text("All categories")] };
   let view = { first: 0, count: 0 };
 
@@ -154,21 +159,32 @@ export function mountPanel(
     if (changed) rows = next;
   }
 
+  function searchCountries(query: string) {
+    countryQuery = query;
+    countryRows = [
+      { key: "", name: text("All countries") },
+      ...findCountries(countries, query).map(({ code, name }) => ({ key: code, name })),
+    ];
+  }
+
   function filters() {
     const { compare } = new Intl.Collator(locale);
     const codes = [...new Set(basis.map((channel) => channel.country))].filter(Boolean);
-    codes.sort((a, b) => compare(countryName(a), countryName(b)));
-    countries = { codes: ["", ...codes], names: [text("All countries"), ...codes.map(countryName)] };
+    const english = englishCountryNames();
+    countries = codes
+      .map((code) => countryOf(code, countryName(code), english(code)))
+      .sort((a, b) => compare(a.name, b.name));
+    searchCountries("");
     const ids = [...new Set(basis.flatMap((channel) => channel.categories))].map((id) => {
       // i18n-ignore: a Text of names.ts, translated here to sort by it
       return [id, plugin.i18n.resolve(categoryName(id))] as const;
     });
     ids.sort((a, b) => compare(a[1], b[1]));
     categories = {
-      ids: ["", ...ids.map(([id]) => id)],
-      names: [text("All categories"), ...ids.map(([id]) => categoryName(id))],
+      ids: ["", FAVOURITES, ...ids.map(([id]) => id)],
+      names: [text("All categories"), text("Favorites"), ...ids.map(([id]) => categoryName(id))],
     };
-    if (!countries.codes.includes(kept.country)) kept.country = "";
+    if (!countries.some(({ code }) => code === kept.country)) kept.country = "";
     if (!categories.ids.includes(kept.category)) kept.category = "";
   }
 
@@ -179,6 +195,8 @@ export function mountPanel(
       filters();
     }
     shown = select(basis, kept, starred, health);
+    const last = kept.query.trim() || kept.country || kept.category ? undefined : store.get(options.last);
+    if (last) shown = [last, ...shown.filter((channel) => channel !== last)];
     rows = shown.map(rowOf);
     selectedIndex = shown.findIndex(({ key }) => key === kept.selected);
     if (top) {
@@ -340,12 +358,21 @@ export function mountPanel(
     logos: slots,
     selectedIndex,
     query: box,
-    countries: countries.names,
-    countryIndex: Math.max(0, countries.codes.indexOf(kept.country)),
+    country: countries.find(({ code }) => code === kept.country)?.name ?? text("All countries"),
+    countryKey: kept.country,
+    countryRows,
+    // After the rows: it says that they are the answer to this text.
+    countryQuery,
     categories: categories.names,
     categoryIndex: Math.max(0, categories.ids.indexOf(kept.category)),
     message:
-      phase === "loading" ? text("Loading channels…") : phase === "failed" ? failure : text("No channels found."),
+      phase === "loading"
+        ? text("Loading channels…")
+        : phase === "failed"
+          ? failure
+          : kept.category === FAVOURITES && ![...starred].some((key) => store.get(key))
+            ? text("No favorites yet. Click the star of a channel to add it.")
+            : text("No channels found."),
     canRetry: phase === "failed",
     scrollTop,
     showY: kept.scroll,
@@ -373,8 +400,10 @@ export function mountPanel(
       draw();
     });
   });
-  panel.on("country-chosen", (index: number) => {
-    kept.country = countries.codes[index] ?? "";
+  panel.on("country-searched", (query: string) => searchCountries(query.slice(0, 100)));
+  panel.on("country-chosen", (code: string) => {
+    if (code === kept.country || (code && !countries.some((country) => country.code === code))) return;
+    kept.country = code;
     relist();
   });
   panel.on("category-chosen", (index: number) => {

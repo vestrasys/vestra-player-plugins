@@ -218,7 +218,7 @@ test("the stored form gives the same channels; anything else is not read", () =>
   const channels = build();
   assert.deepEqual(decodeChannels(encodeChannels(channels, 5)), { channels, fetched: 5 });
   const text = encodeChannels(channels, 5);
-  for (const bad of ["", "{}", "null", "[]", text.slice(0, -20), text.replace('"format":2', '"format":1'), '{"format":2,"fetched":1,"channels":[[1]]}'])
+  for (const bad of ["", "{}", "null", "[]", text.slice(0, -20), text.replace('"format":3', '"format":2'), '{"format":3,"fetched":1,"channels":[[1]]}'])
     assert.equal(decodeChannels(bad), null, bad.slice(0, 30));
 });
 

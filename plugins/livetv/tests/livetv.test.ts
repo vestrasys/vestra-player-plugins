@@ -7,7 +7,7 @@ import test, { before } from "node:test";
 import { TestHost } from "@vestra-player/sdk/testing";
 import { BACKGROUND } from "../checks.ts";
 import { PANEL } from "../panel.ts";
-import { TUNING } from "../tuner.ts";
+import { freezeLimit, TUNING } from "../tuner.ts";
 import {
   directory,
   eventually,
@@ -36,6 +36,8 @@ const ICON = fileURLToPath(new URL("assets/blank.png", directory));
 
 before(quick);
 
+const countries = (host: TestHost) => (prop(host, "country-rows") as { name: string }[]).map(({ name }) => name);
+
 /** A copy of what a run left in its data directory, for the next one. */
 async function carried(host: TestHost) {
   const copy = await mkdtemp(join(tmpdir(), "livetv-"));
@@ -44,7 +46,7 @@ async function carried(host: TestHost) {
 }
 const health = async (host: TestHost) => {
   const text = await readFile(join(host.dataDirectory, "health.json"), "utf8").catch(() => '{"sources":{}}');
-  return Object.values(JSON.parse(text).sources) as [number, number, number, number][];
+  return Object.values(JSON.parse(text).sources) as number[][];
 };
 const asked = (net: Net, part: string) => net.requests.filter(({ url }) => url.includes(part)).length;
 
@@ -67,9 +69,10 @@ test("the tab lists the channels with country and quality, in the player's langu
     // Two channels of one name are told apart by their country.
     assert.deepEqual([row(host, "Twin.uk")!.detail, row(host, "Twin.us")!.detail], ["英国", "美国"]);
     await eventually(host, () => {
-      assert.deepEqual([...(prop(host, "countries") as string[])].sort(), ["德国", "所有国家/地区", "法国", "美国", "英国"].sort());
-      assert.equal((prop(host, "countries") as string[])[0], "所有国家/地区");
-      assert.deepEqual([...(prop(host, "categories") as string[])].sort(), ["所有类别", "少儿", "体育", "新闻"].sort());
+      assert.deepEqual([...countries(host)].sort(), ["德国", "所有国家/地区", "法国", "美国", "英国"].sort());
+      assert.equal(countries(host)[0], "所有国家/地区");
+      assert.equal(prop(host, "country"), "所有国家/地区");
+      assert.deepEqual([...(prop(host, "categories") as string[])].sort(), ["所有类别", "收藏", "少儿", "体育", "新闻"].sort());
     });
   } finally {
     await stop();
@@ -122,19 +125,147 @@ test("the filters narrow the list, together with each other and the search", asy
     await listed(host);
     const panel = host.mounted();
     const index = (name: string, text: string) => (prop(host, name) as string[]).indexOf(text);
-    await eventually(host, () => assert.ok(index("countries", "Germany") > 0));
+    await eventually(host, () => assert.ok(countries(host).includes("Germany")));
     const top = prop(host, "scroll-top") as number;
-    panel.emit("country-chosen", index("countries", "Germany"));
+    panel.emit("country-chosen", "DE");
     await eventually(host, () => assert.deepEqual(keys(host), ["Alpha.de", "Zulu.de"]));
     assert.ok((prop(host, "scroll-top") as number) > top, "another list starts at its top");
+    await eventually(host, () => assert.deepEqual([prop(host, "country"), prop(host, "country-key")], ["Germany", "DE"]));
     panel.emit("category-chosen", index("categories", "News"));
     await eventually(host, () => assert.deepEqual(keys(host), ["Alpha.de"]));
-    panel.emit("country-chosen", 0);
+    panel.emit("country-chosen", "");
     await eventually(host, () => assert.deepEqual(keys(host), ["Alpha.de", "Beta.fr"]));
     panel.emit("query-changed", "beta");
     await eventually(host, () => assert.deepEqual(keys(host), ["Beta.fr"]));
   } finally {
     await stop();
+  }
+});
+
+test("the country list is searched by the shown name, the English one and the code; all countries stay first", async () => {
+  const { host, stop } = await start({ locale: "de" });
+  try {
+    await listed(host);
+    const found = async (query: string, expected: string[]) => {
+      host.mounted().emit("country-searched", query);
+      await eventually(host, () => {
+        assert.deepEqual(countries(host), [host.translate("All countries"), ...expected], query);
+        assert.equal(prop(host, "country-query"), query, "it says what the rows answer");
+      });
+    };
+    await eventually(host, () => assert.equal(countries(host).length, 5));
+    await found("deutsch", ["Deutschland"]);
+    await found("GERMANY", ["Deutschland"]);
+    await found("de", ["Deutschland"]);
+    await found("uk", ["Vereinigtes Königreich"]);
+    await found("gb", ["Vereinigtes Königreich"]);
+    await found(" united  konig", []);
+    await found("vereinigteskonigreich", ["Vereinigtes Königreich"]);
+    await found("united states", ["Vereinigte Staaten"]);
+    await found("ereinigte", ["Vereinigte Staaten", "Vereinigtes Königreich"]);
+    await found("(", ["Deutschland", "Frankreich", "Vereinigte Staaten", "Vereinigtes Königreich"]);
+    assert.equal(keys(host).length, 6, "searching changes no filter");
+    host.mounted().emit("country-chosen", "XX");
+    await host.settle(20);
+    assert.equal(prop(host, "country-key"), "");
+  } finally {
+    await stop();
+  }
+});
+
+test("Favorites in the category filter: only them, with search and country; a row stays when its star goes", async () => {
+  const { host, stop } = await start();
+  try {
+    await listed(host);
+    const panel = host.mounted();
+    const shows = (expected: string[]) => eventually(host, () => assert.deepEqual(keys(host), expected));
+    const categories = prop(host, "categories") as string[];
+    assert.deepEqual(categories.slice(0, 2), ["All categories", "Favorites"]);
+    panel.emit("category-chosen", 1);
+    await shows([]);
+    await eventually(host, () =>
+      assert.equal(prop(host, "message"), "No favorites yet. Click the star of a channel to add it."),
+    );
+    panel.emit("category-chosen", 0);
+    await shows(["Alpha.de", "Beta.fr", "t:loose tv", "Twin.uk", "Twin.us", "Zulu.de"]);
+    for (const key of ["Zulu.de", "Alpha.de", "Twin.us"]) panel.emit("star", key);
+    panel.emit("category-chosen", 1);
+    await shows(["Alpha.de", "Twin.us", "Zulu.de"]);
+    panel.emit("star", "Twin.us");
+    await eventually(host, () => assert.equal(row(host, "Twin.us")!.favourite, false));
+    await shows(["Alpha.de", "Twin.us", "Zulu.de"]);
+    panel.emit("country-chosen", "DE");
+    await shows(["Alpha.de", "Zulu.de"]);
+    panel.emit("query-changed", "zu");
+    await shows(["Zulu.de"]);
+    panel.emit("query-changed", "zzz");
+    await shows([]);
+    await eventually(host, () => assert.equal(prop(host, "message"), "No channels found."));
+  } finally {
+    await stop();
+  }
+});
+
+test("the channel watched last is first and selected after a restart, and is not played by itself", async () => {
+  const net = new Net();
+  net.works("https://t.example/us.m3u8");
+  const all = ["Alpha.de", "Beta.fr", "t:loose tv", "Twin.uk", "Twin.us", "Zulu.de"];
+  const first = await start({ net });
+  await listed(first.host);
+  first.host.mounted().emit("star", "Beta.fr");
+  first.host.mounted().emit("play", "Twin.us");
+  await eventually(first.host, () => assert.equal(first.host.source.phase, "ready"));
+  first.player.plays(4);
+  await first.host.settle();
+  // A failed try after it does not count.
+  await first.player.open("https://iptv-org.github.io/channels/de/Zulu");
+  await first.host.settle();
+  assert.deepEqual(keys(first.host), all, "no row moves while the player runs");
+  await first.host.settle(400);
+  const data = await carried(first.host);
+  const session = first.host.sessionStorage;
+  await first.stop();
+
+  // The plugin alone starts again (after standby): nothing moves either.
+  const again = await start({ net, dataDirectory: data, sessionStorage: session });
+  await listed(again.host);
+  assert.equal(keys(again.host)[0], "Beta.fr");
+  await again.stop();
+
+  net.requests = [];
+  const second = await start({ net, dataDirectory: data });
+  await listed(second.host);
+  assert.deepEqual(keys(second.host), ["Twin.us", "Beta.fr", "Alpha.de", "t:loose tv", "Twin.uk", "Zulu.de"]);
+  await eventually(second.host, () => assert.equal(prop(second.host, "selected-index"), 0));
+  await second.host.settle(50);
+  assert.deepEqual([net.requests, second.player.given, second.host.sent("source.submit")], [[], [], []]);
+  assert.equal(second.host.source.phase, "empty");
+  // With a filter or a search the usual order holds.
+  second.host.mounted().emit("query-changed", "t");
+  await eventually(second.host, () => assert.ok(keys(second.host).indexOf("Twin.us") > 0));
+  second.host.mounted().emit("query-changed", "");
+  await eventually(second.host, () => assert.equal(keys(second.host)[0], "Twin.us"));
+  second.host.mounted().emit("country-chosen", "US");
+  await eventually(second.host, () => assert.deepEqual(keys(second.host), ["Twin.us"]));
+  await second.stop();
+
+  // It left the list: simply not there; when it returns, it is first again.
+  const gone = new Net();
+  gone.data.streams = gone.data.streams.filter((each) => each.channel !== "Twin.us");
+  await rm(join(data, "channels.json"));
+  const third = await start({ net: gone, dataDirectory: data });
+  await listed(third.host);
+  assert.deepEqual(keys(third.host), ["Beta.fr", "Alpha.de", "t:loose tv", "Twin.uk", "Zulu.de"]);
+  assert.equal(prop(third.host, "selected-index"), -1);
+  await third.stop();
+  await rm(join(data, "channels.json"));
+  const fourth = await start({ net, dataDirectory: data });
+  try {
+    await listed(fourth.host);
+    assert.equal(keys(fourth.host)[0], "Twin.us");
+  } finally {
+    await fourth.stop();
+    await rm(data, { recursive: true });
   }
 });
 
@@ -494,6 +625,190 @@ test("a stream that stops in the middle: the same source again when it answers, 
   } finally {
     quick();
     await stop();
+  }
+});
+
+const MPD = '<?xml version="1.0"?><MPD type="dynamic"></MPD>';
+
+/** Alpha with a DASH source of the best picture before its other two. */
+function withDash() {
+  const net = new Net();
+  const dash = "https://a.example/live.mpd";
+  net.data.streams.unshift(stream("Alpha.de", dash, { quality: "2160p" }));
+  net.data.streams = net.data.streams.filter(({ url }) => url !== A(3));
+  net.servers.set(dash, MPD);
+  return { net, dash };
+}
+
+test("DASH comes after the other sources, also when it answers first, and before those that just failed", async () => {
+  const { net, dash } = withDash();
+  net.works(A(2));
+  const slow = net.client;
+  net.client = () => {
+    const client = slow();
+    // Every other source takes longer than all of the stagger.
+    return { ...client, get: async (url, options) => (url.endsWith(".mpd") || (await pause(60)), client.get(url, options)) };
+  };
+  const clock = { ahead: 0 };
+  const { player, host, stop } = await start({ net, clock });
+  try {
+    await listed(host);
+    await player.open(ALPHA);
+    assert.equal(player.given.at(-1)!.url, A(2));
+    assert.equal(asked(net, ".mpd"), 0);
+    net.servers.set(A(2), 404);
+    clock.ahead = HOUR;
+    await player.open(ALPHA);
+    assert.equal(player.given.at(-1)!.url, dash, "the only one left");
+    net.works(A(2));
+    clock.ahead = 3 * HOUR;
+    player.plays(2);
+    host.openElsewhere("/movie.mkv");
+    await host.settle();
+    await player.open(ALPHA);
+    assert.equal(player.given.at(-1)!.url, A(2), "a start is no proof for DASH, one failure long ago no reason to skip the other");
+  } finally {
+    await stop();
+  }
+});
+
+test("a DASH source that played for long keeps its place", async () => {
+  const { net, dash } = withDash();
+  const clock = { ahead: 0 };
+  const { player, host, stop } = await start({ net, clock });
+  try {
+    await listed(host);
+    await player.open(ALPHA);
+    assert.equal(player.given.at(-1)!.url, dash);
+    player.plays(4);
+    await host.settle();
+    host.openElsewhere("/movie.mkv");
+    await host.settle();
+    net.works(A(1));
+    clock.ahead = 2 * HOUR;
+    await player.open(ALPHA);
+    assert.equal(player.given.at(-1)!.url, dash);
+  } finally {
+    await stop();
+  }
+});
+
+test("how long a stream may stand still follows the length of its pieces", () => {
+  const { freeze, stall } = TUNING;
+  Object.assign(TUNING, { freeze: 9000, stall: 25_000 });
+  try {
+    assert.equal(freezeLimit(0), 9000);
+    assert.equal(freezeLimit(4), 9000);
+    assert.equal(freezeLimit(6), 10_000);
+    assert.equal(freezeLimit(10), 14_000);
+    assert.equal(freezeLimit(60), 25_000);
+    assert.equal(freezeLimit(undefined), 25_000);
+  } finally {
+    Object.assign(TUNING, { freeze, stall });
+  }
+});
+
+/** A channel that plays from `A(1)`, whose pieces say nothing of their length, with a short limit for a freeze. */
+async function freezing(others = true) {
+  Object.assign(TUNING, { freeze: 120, slack: 0 });
+  const net = new Net();
+  net.works(A(1));
+  net.servers.set(A(1), "#EXTM3U\n#EXTINF:6,\npiece.ts\n");
+  net.works(A(2));
+  if (!others) net.data.streams = net.data.streams.filter(({ url }) => url !== A(2) && url !== A(3));
+  const run = await start({ net });
+  await listed(run.host);
+  run.host.mounted().emit("play", "Alpha.de");
+  await eventually(run.host, () => assert.equal(run.host.source.phase, "ready"));
+  run.player.plays(2);
+  await run.host.settle();
+  const stays = async (why: string) => {
+    await pause(400);
+    await run.host.settle();
+    assert.equal(run.player.given.length, 1, why);
+  };
+  return {
+    ...run,
+    stays,
+    stop: async () => {
+      quick();
+      await run.stop();
+    },
+  };
+}
+
+test("a freeze is short when another source waits: it takes over, and the frozen one loses its credit but is not dead", async () => {
+  const { host, net, player, stop } = await freezing();
+  try {
+    await eventually(host, () => assert.equal(player.given.at(-1)!.url, A(2)), 2000);
+    await eventually(host, () => assert.equal(host.source.phase, "ready"));
+    // Opened again at once: not the one that froze.
+    host.openElsewhere("/movie.mkv");
+    await host.settle();
+    await player.open(ALPHA);
+    assert.equal(player.given.at(-1)!.url, A(2));
+    await host.settle(2100);
+    const frozen = (await health(host)).find((entry) => entry[4]! > 0)!;
+    assert.deepEqual(frozen.slice(0, 4), [0, 0, 0, 0], "neither a success nor a failure");
+    assert.equal(row(host, "Alpha.de")!.failed, false);
+    // Also after a restart, and although it answers the check.
+    const data = await carried(host);
+    const clock = { ahead: 2 * HOUR };
+    const second = await start({ net, dataDirectory: data, clock });
+    await second.player.open(ALPHA);
+    assert.equal(second.player.given[0]!.url, A(2));
+    await second.stop();
+    // After some days it is a source like any other.
+    clock.ahead = 9 * DAY;
+    const third = await start({ net, dataDirectory: data, clock });
+    await third.player.open(ALPHA);
+    assert.equal(third.player.given[0]!.url, A(1));
+    await third.stop();
+    await rm(data, { recursive: true });
+  } finally {
+    await stop();
+  }
+});
+
+test("a freeze keeps the long limit when no other source waits", async () => {
+  const { stays, stop } = await freezing(false);
+  try {
+    await stays("nothing to change to");
+  } finally {
+    await stop();
+  }
+});
+
+test("a pause, a seek and an outage are followed by the long limit, not the short one", async () => {
+  for (const [why, act] of [
+    [
+      "a pause and playing on",
+      async ({ host }) => {
+        await host.coreAction("play-pause").run();
+        await pause(60);
+        await host.coreAction("play-pause").run();
+      },
+    ],
+    ["a seek", async ({ host }) => host.setSource({ position: 500 })],
+    [
+      "an outage",
+      async ({ net }) => {
+        net.offline = true;
+        await pause(300);
+        net.offline = false;
+      },
+    ],
+  ] as [string, (run: Awaited<ReturnType<typeof freezing>>) => Promise<unknown>][]) {
+    const run = await freezing();
+    try {
+      await act(run);
+      await run.stays(why);
+      // It plays on: from then on a freeze is one again.
+      run.player.plays(1);
+      await eventually(run.host, () => assert.equal(run.player.given.length, 2), 2000);
+    } finally {
+      await run.stop();
+    }
   }
 });
 

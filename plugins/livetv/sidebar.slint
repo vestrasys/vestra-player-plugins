@@ -4,6 +4,7 @@ import { LineEdit, ListView } from "std-widgets.slint";
 import { Theme } from "@vestra/theme.slint";
 import { Button, Choice } from "@vestra/widgets.slint";
 import { VestraFocus } from "@vestra/focus.slint";
+import { Icon } from "@vestra/icons.slint";
 
 // Rows hold only plain values (no image, no selection), so the player updates a changed row in
 // place and keeps the row elements under the pointer (a rebuilt row loses a double-click in
@@ -26,6 +27,12 @@ export struct LogoSlot {
     image: image,
 }
 
+export struct CountryRow {
+    // The country's code, "" for all countries.
+    key: string,
+    name: string,
+}
+
 export global LiveBridge {
     in property <[ChannelRow]> rows;
     // The logos of the rows around the view: row i's is in slot i mod 96, and only if the slot has
@@ -37,8 +44,12 @@ export global LiveBridge {
     // The key of the channel the player has open ("" when none).
     in property <string> playing-key;
     in-out property <string> query;
-    in property <[string]> countries;
-    in-out property <int> country-index;
+    // The chosen country: its name, and its code ("" for all).
+    in property <string> country;
+    in property <string> country-key;
+    // The rows of the open country list ("All countries" first) and the text they were found for.
+    in property <[CountryRow]> country-rows;
+    in property <string> country-query;
     in property <[string]> categories;
     in-out property <int> category-index;
     // What the list area says while there are no rows: loading, no match, or why there is no list.
@@ -49,7 +60,9 @@ export global LiveBridge {
     // Where a newly made list starts (logical px): the player makes the panel anew each time it shows.
     in property <float> show-y;
     callback query-changed(string);
-    callback country-chosen(int);
+    callback country-searched(string);
+    // (a row's key)
+    callback country-chosen(string);
     callback category-chosen(int);
     // (first row in view, rows in view, how far the list is scrolled in logical px)
     callback viewed(int, int, float);
@@ -59,7 +72,7 @@ export global LiveBridge {
     callback select-step(int);
     callback play(string);
     callback star(string);
-    // The search box has focus: the plugin keeps the panel up meanwhile.
+    // A text box is in use: the plugin keeps the panel up meanwhile.
     callback focus-changed(bool);
 }
 
@@ -80,6 +93,61 @@ component Star {
         stroke-line-cap: round;
         stroke-line-join: round;
         fill: root.on ? Theme.accent : transparent;
+    }
+}
+
+// The closed country filter: looks and answers keys as the player's Choice beside it (whose list has no search).
+component CountryField {
+    in property <string> text;
+    in property <bool> open;
+    callback show-list();
+    height: Theme.input-height;
+    forward-focus: keys;
+    accessible-role: combobox;
+    accessible-value: root.text;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-expand => { root.show-list(); }
+    accessible-action-default => { root.show-list(); }
+    Rectangle {
+        border-radius: Theme.radius-control;
+        border-width: keys.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+        background: touch.pressed ? Theme.button-press : touch.has-hover ? Theme.button-hover : Theme.button-bg;
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 5px;
+        spacing: 2px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Theme.text-list;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            Icon { name: "caret-down"; color: Theme.text-dim; }
+        }
+    }
+    touch := TouchArea { clicked => { root.show-list(); } }
+    keys := FocusScope {
+        x: 0;
+        y: 0;
+        width: 0;
+        height: 0;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.DownArrow || event.text == Key.UpArrow || event.text == Key.F4
+                    || event.text == Key.Space || event.text == Key.Return {
+                root.show-list();
+                return accept;
+            }
+            reject
+        }
     }
 }
 
@@ -118,6 +186,144 @@ export component LiveSidebar inherits Rectangle {
             }
         }
     }
+
+    // The country list: a search box over its rows. It lies inside the panel, whose size it can see: under
+    // the filters, or from as high as it needs where the panel is low, and never larger than the panel.
+    private property <length> country-below: 58px;
+    private property <length> country-height: min(root.height - 4px, 248px);
+    private property <int> country-lit: 0;
+    function open-countries() {
+        LiveBridge.country-searched("");
+        country-popup.show();
+    }
+    country-popup := PopupWindow {
+        x: 6px;
+        y: max(2px, min(root.country-below, root.height - root.country-height - 2px));
+        width: min(root.width - 12px, 300px);
+        height: root.country-height;
+        close-policy: close-on-click-outside;
+        forward-focus: country-search;
+        country-keys := FocusScope {
+            // Enter came before the rows of the last key: it is carried out with them.
+            property <bool> entered;
+            property <string> answered: LiveBridge.country-query;
+            changed answered => {
+                self.light-first();
+                if self.entered { self.enter(); }
+            }
+            // The best match, or none when nothing matches; "All countries" while nothing is typed.
+            function light-first() {
+                self.light(country-search.text == "" ? 0 : LiveBridge.country-rows.length > 1 ? 1 : -1);
+            }
+            function light(index: int) {
+                root.country-lit = min(index, LiveBridge.country-rows.length - 1);
+                let top = max(0, root.country-lit) * 20px;
+                if top + country-list.content-y < 0px {
+                    country-list.content-y = -top;
+                } else if top + 20px + country-list.content-y > country-list.visible-height {
+                    country-list.content-y = country-list.visible-height - top - 20px;
+                }
+            }
+            function pick(index: int) {
+                if index < 0 || index >= LiveBridge.country-rows.length { return; }
+                LiveBridge.country-chosen(LiveBridge.country-rows[index].key);
+                country-popup.close();
+            }
+            function enter() {
+                self.entered = country-search.text != LiveBridge.country-query;
+                if !self.entered { self.pick(root.country-lit); }
+            }
+            init => { root.country-lit = 0; }
+            capture-key-pressed(event) => {
+                if event.text == Key.Escape || event.text == Key.Tab {
+                    country-popup.close();
+                    return accept;
+                }
+                if event.text == Key.Return {
+                    self.enter();
+                    return accept;
+                }
+                if event.text == Key.UpArrow {
+                    self.light(max(0, root.country-lit - 1));
+                    return accept;
+                }
+                if event.text == Key.DownArrow {
+                    self.light(root.country-lit + 1);
+                    return accept;
+                }
+                if event.text == Key.PageUp {
+                    self.light(max(0, root.country-lit - 8));
+                    return accept;
+                }
+                if event.text == Key.PageDown {
+                    self.light(root.country-lit + 8);
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                background: Theme.bg-list;
+                border-color: Theme.line;
+                border-width: 1px;
+                VerticalLayout {
+                    padding: 1px;
+                    Rectangle {
+                        height: 32px;
+                        vertical-stretch: 0;
+                        country-search := LineEdit {
+                            x: 3px;
+                            y: 3px;
+                            width: parent.width - 6px;
+                            height: 26px;
+                            font-size: Theme.font-tab;
+                            placeholder-text: @tr("Search countries");
+                            edited(text) => {
+                                country-keys.entered = false;
+                                LiveBridge.country-searched(text);
+                            }
+                        }
+                    }
+                    country-list := ListView {
+                        vertical-stretch: 1;
+                        min-height: 0px;
+                        for row[index] in LiveBridge.country-rows: Rectangle {
+                            property <bool> lit: index == root.country-lit;
+                            height: 20px;
+                            background: self.lit ? Theme.press-bg : transparent;
+                            Rectangle {
+                                x: 6px;
+                                y: (parent.height - self.height) / 2;
+                                width: 6px;
+                                height: 6px;
+                                border-radius: 3px;
+                                background: row.key == LiveBridge.country-key ? Theme.playing : transparent;
+                            }
+                            Text {
+                                x: 17px;
+                                width: parent.width - 23px;
+                                height: 100%;
+                                text: row.name;
+                                color: parent.lit ? Theme.accent : Theme.text-list;
+                                font-size: Theme.font-body;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            TouchArea {
+                                clicked => { country-keys.pick(index); }
+                                changed has-hover => { if self.has-hover { root.country-lit = index; } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    private property <bool> countries-open: country-popup.is-open;
+    // The next opening begins with all rows.
+    changed countries-open => { if !root.countries-open { LiveBridge.country-searched(""); } }
+    // A text box is in use: the plugin keeps the panel up.
+    private property <bool> typing: search.has-focus || root.countries-open;
+    changed typing => { LiveBridge.focus-changed(root.typing); }
 
     VerticalLayout {
         // Search box: the list follows while typing; Esc clears, ↓ and Enter move into the list.
@@ -159,7 +365,6 @@ export component LiveSidebar inherits Rectangle {
                             if root.selection < 0 { LiveBridge.select-step(1); }
                         }
                     }
-                    changed has-focus => { LiveBridge.focus-changed(self.has-focus); }
                 }
             }
         }
@@ -173,14 +378,13 @@ export component LiveSidebar inherits Rectangle {
                 padding-right: 6px;
                 padding-bottom: 8px;
                 spacing: 6px;
-                Choice {
+                CountryField {
                     horizontal-stretch: 1;
                     preferred-width: 0px;
                     min-width: 60px;
-                    popup-min-width: 180px;
-                    model: LiveBridge.countries;
-                    current-index <=> LiveBridge.country-index;
-                    selected(index) => { LiveBridge.country-chosen(index); }
+                    text: LiveBridge.country;
+                    open: root.countries-open;
+                    show-list => { root.open-countries(); }
                 }
                 Choice {
                     horizontal-stretch: 1;

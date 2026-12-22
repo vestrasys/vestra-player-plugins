@@ -16,6 +16,8 @@ export class Checks {
   readonly #now: () => number;
   /** Addresses found to be a recording in this run. */
   readonly ends = new Set<string>();
+  /** `Verdict.pace` of the addresses that answered in this run. */
+  readonly paces = new Map<string, number>();
   /** When a server that was asked last answered itself, not with a web page: enough to tell the user that it is not the network. */
   answered = -Infinity;
   /** When a server asked over `https:` last answered itself. */
@@ -108,6 +110,7 @@ export class Checks {
     try {
       const verdict = await probe(source, client, signal);
       if (verdict.ends) this.ends.add(source.url);
+      if (verdict.state === "ok") this.paces.set(source.url, verdict.pace ?? 0);
       if (verdict.state === "ok") {
         this.#health.succeeded(source, false);
         return verdict;

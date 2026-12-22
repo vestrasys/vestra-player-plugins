@@ -6,7 +6,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: manifest.json panel.ts:123
+#: manifest.json panel.ts:128
 #, x-machine
 msgid "Live TV"
 msgstr "실시간 TV"
@@ -47,227 +47,242 @@ msgstr "실시간"
 msgid "IPTV"
 msgstr "IPTV"
 
-#: names.ts:28
+#: names.ts:65
 #, x-machine
 msgid "Animation"
 msgstr "애니메이션"
 
-#: names.ts:30
+#: names.ts:67
 #, x-machine
 msgid "Cars"
 msgstr "자동차"
 
-#: names.ts:31
+#: names.ts:68
 #, x-machine
 msgid "Business"
 msgstr "비즈니스"
 
-#: names.ts:33
+#: names.ts:70
 #, x-machine
 msgid "Classics"
 msgstr "고전"
 
-#: names.ts:34
+#: names.ts:71
 #, x-machine
 msgid "Comedy"
 msgstr "코미디"
 
-#: names.ts:35
+#: names.ts:72
 #, x-machine
 msgid "Cooking"
 msgstr "요리"
 
-#: names.ts:36
+#: names.ts:73
 #, x-machine
 msgid "Culture"
 msgstr "문화"
 
-#: names.ts:37
+#: names.ts:74
 #, x-machine
 msgid "Documentaries"
 msgstr "다큐멘터리"
 
-#: names.ts:38
+#: names.ts:75
 #, x-machine
 msgid "Education"
 msgstr "교육"
 
-#: names.ts:39
+#: names.ts:76
 #, x-machine
 msgid "Entertainment"
 msgstr "엔터테인먼트"
 
-#: names.ts:40
+#: names.ts:77
 #, x-machine
 msgid "Family"
 msgstr "가족"
 
-#: names.ts:42
+#: names.ts:79
 #, x-machine
 msgid "General"
 msgstr "종합"
 
-#: names.ts:43
+#: names.ts:80
 #, x-machine
 msgid "Interactive"
 msgstr "인터랙티브"
 
-#: names.ts:44
+#: names.ts:81
 #, x-machine
 msgid "Children"
 msgstr "어린이"
 
-#: names.ts:46
+#: names.ts:83
 #, x-machine
 msgid "Parliament"
 msgstr "의회"
 
-#: names.ts:47
+#: names.ts:84
 #, x-machine
 msgid "Lifestyle"
 msgstr "라이프스타일"
 
-#: names.ts:48
+#: names.ts:85
 #, x-machine
 msgid "Movies"
 msgstr "영화"
 
-#: names.ts:49
+#: names.ts:86
 #, x-machine
 msgid "Music"
 msgstr "음악"
 
-#: names.ts:50
+#: names.ts:87
 #, x-machine
 msgid "News"
 msgstr "뉴스"
 
-#: names.ts:51
+#: names.ts:88
 #, x-machine
 msgid "Outdoors"
 msgstr "아웃도어"
 
-#: names.ts:53
+#: names.ts:90
 #, x-machine
 msgid "Community"
 msgstr "커뮤니티"
 
-#: names.ts:55
+#: names.ts:92
 #, x-machine
 msgid "Relaxation"
 msgstr "휴식"
 
-#: names.ts:56
+#: names.ts:93
 #, x-machine
 msgid "Religion"
 msgstr "종교"
 
-#: names.ts:57
+#: names.ts:94
 #, x-machine
 msgid "Science"
 msgstr "과학"
 
-#: names.ts:58
+#: names.ts:95
 #, x-machine
 msgid "Series"
 msgstr "드라마"
 
-#: names.ts:59
+#: names.ts:96
 #, x-machine
 msgid "Shopping"
 msgstr "쇼핑"
 
-#: names.ts:60
+#: names.ts:97
 #, x-machine
 msgid "Sports"
 msgstr "스포츠"
 
-#: names.ts:61
+#: names.ts:98
 #, x-machine
 msgid "Travel"
 msgstr "여행"
 
-#: names.ts:62
+#: names.ts:99
 #, x-machine
 msgid "Weather"
 msgstr "날씨"
 
-#: names.ts:64
+#: names.ts:101
 #, x-machine
 msgid "Women"
 msgstr "여성"
 
-#: panel.ts:99 panel.ts:161
-#, x-machine
-msgid "All countries"
-msgstr "모든 국가"
-
-#: panel.ts:100 panel.ts:169
+#: panel.ts:105 panel.ts:185
 #, x-machine
 msgid "All categories"
 msgstr "모든 카테고리"
 
-#: panel.ts:321 tuner.ts:184
+#: panel.ts:165 panel.ts:361
+#, x-machine
+msgid "All countries"
+msgstr "모든 국가"
+
+#: panel.ts:185
+#, x-machine
+msgid "Favorites"
+msgstr "즐겨찾기"
+
+#: panel.ts:339 tuner.ts:208
 #, x-machine
 msgid "The channel list could not be loaded."
 msgstr "채널 목록을 불러오지 못했습니다."
 
-#: panel.ts:321 tuner.ts:208
+#: panel.ts:339 tuner.ts:232
 #, x-machine
 msgid "No network connection."
 msgstr "네트워크에 연결되어 있지 않습니다."
 
-#: panel.ts:348
+#: panel.ts:370
 #, x-machine
 msgid "Loading channels…"
 msgstr "채널을 불러오는 중…"
 
-#: panel.ts:348
+#: panel.ts:374
+#, x-machine
+msgid "No favorites yet. Click the star of a channel to add it."
+msgstr "아직 즐겨찾기가 없습니다. 채널의 별을 클릭하면 추가됩니다."
+
+#: panel.ts:375
 #, x-machine
 msgid "No channels found."
 msgstr "채널을 찾을 수 없습니다."
 
-#: sidebar.slint:153
+#: sidebar.slint:279
+#, x-machine
+msgid "Search countries"
+msgstr "국가 검색"
+
+#: sidebar.slint:359
 #, x-machine
 msgid "Search channels"
 msgstr "채널 검색"
 
-#: sidebar.slint:317
+#: sidebar.slint:521
 #, x-machine
 msgid "Favorite"
 msgstr "즐겨찾기"
 
-#: sidebar.slint:344
+#: sidebar.slint:548
 #, x-machine
 msgid "Retry"
 msgstr "다시 시도"
 
-#: tuner.ts:188
+#: tuner.ts:212
 #, x-machine
 msgid "This channel is no longer in the list."
 msgstr "이 채널은 더 이상 목록에 없습니다."
 
-#: tuner.ts:210
+#: tuner.ts:234
 #, x-machine
 msgid "No source has worked so far. Open the channel again to try the others."
 msgstr "지금까지 작동한 소스가 없습니다. 채널을 다시 열면 나머지를 시도합니다."
 
-#: tuner.ts:211
+#: tuner.ts:235
 #, x-machine
 msgid "No source of this channel works right now."
 msgstr "현재 이 채널의 소스가 모두 작동하지 않습니다."
 
-#: tuner.ts:424 tuner.ts:431
+#: tuner.ts:475 tuner.ts:482
 #, x-machine
 msgid "{}: no source works right now."
 msgstr "{}: 현재 작동하는 소스가 없습니다."
 
-#: tuner.ts:432
+#: tuner.ts:483
 #, x-machine
 msgid "{}: stopped after several sources failed. Open it again to go on."
 msgstr "{}: 여러 소스가 실패하여 중지했습니다. 계속하려면 다시 여세요."
 
-#: tuner.ts:436
+#: tuner.ts:487
 #, x-machine
 msgid "{}: trying another source…"
 msgstr "{}: 다른 소스를 시도하는 중…"

@@ -101,3 +101,9 @@ test("the user's change of mind ends a check at once", async () => {
   setTimeout(() => stop.abort(), 10);
   await assert.rejects(checking, { name: "AbortError" });
 });
+
+test("the length of a live stream's pieces is read from its playlist", async () => {
+  const { verdict } = await judge({ "": master, "high.m3u8": playlist("h.ts"), "h.ts": VIDEO });
+  assert.equal(verdict.pace, 6);
+  assert.equal((await judge({ "": VIDEO })).verdict.pace, 0);
+});

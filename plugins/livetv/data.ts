@@ -131,6 +131,12 @@ export function cleanHeader(value: unknown, max = 512): string | null {
   return text && text.length <= max && /^[\x20-\x7e]+$/.test(text) ? text : null;
 }
 
+/**
+ * A DASH manifest, by its address. The player stops for good after the first
+ * pieces of some of them (which play elsewhere), so the other forms go first.
+ */
+export const isDash = ({ url }: Pick<Source, "url">) => /\.mpd(?![a-z0-9])|format=mpd/i.test(url);
+
 /** The headers of every request for `source`: the plugin's checks and the player send the same. */
 export const headersOf = (source: Source): Record<string, string> => ({
   "User-Agent": source.agent ?? DEFAULT_AGENT,
@@ -280,9 +286,10 @@ export function buildChannels(
         agent: cleanHeader(entry.user_agent),
         referrer: referrer && publicUrl(referrer) ? referrer : null,
       },
-      // The channel's main programme before a region's or a time shift's, a stream for everyone
+      // DASH last (`isDash`). The channel's main programme before a region's or a time shift's, a stream for everyone
       // before one for its own country, round the clock before now and then, then the picture.
       order: [
+        isDash({ url }) ? 1 : 0,
         labels.includes("Geo-blocked") ? 1 : 0,
         other ? 1 : 0,
         labels.includes("Not 24/7") ? 1 : 0,
@@ -337,7 +344,7 @@ function sortByName(channels: Channel[]): Channel[] {
 
 // ---------------------------------------------------------------- the stored form
 
-const FORMAT = 2;
+const FORMAT = 3;
 
 /** The channels as this plugin stores them (JSON, the names of fields left out). */
 export function encodeChannels(channels: readonly Channel[], fetched: number): string {

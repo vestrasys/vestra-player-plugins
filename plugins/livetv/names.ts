@@ -1,4 +1,5 @@
 import type { I18n, TextValue } from "@vestra-player/sdk";
+import { fold } from "./data.ts";
 
 /** iptv-org's codes that are not ISO 3166's. */
 const COUNTRY_CODES: Record<string, string> = { UK: "GB" };
@@ -19,6 +20,42 @@ export function countryNames(locale: string): (code: string) => string {
     }
     return name;
   };
+}
+
+/** Country names in English, which the country search takes too. */
+export const englishCountryNames = () => countryNames("en");
+
+/** Letters and digits only, folded: for comparing without case, accents, spaces and punctuation. */
+const letters = (text: string) => fold(text).replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
+
+export interface Country {
+  readonly code: string;
+  readonly name: string;
+  /** What its search looks in: the shown and the English name. */
+  readonly finds: readonly string[];
+}
+
+export const countryOf = (code: string, name: string, english: string): Country => ({
+  code,
+  name,
+  finds: [letters(name), letters(english)],
+});
+
+/**
+ * The countries whose name (shown or English) has `query` in it or whose
+ * code it is: the code first, then names that begin with it, then the others.
+ */
+export function findCountries(countries: readonly Country[], query: string): Country[] {
+  const wanted = letters(query);
+  if (!wanted) return [...countries];
+  const groups: Country[][] = [[], [], []];
+  for (const country of countries) {
+    const codes = [country.code, COUNTRY_CODES[country.code] ?? ""];
+    if (codes.includes(wanted.toUpperCase())) groups[0]!.push(country);
+    else if (country.finds.some((name) => name.startsWith(wanted))) groups[1]!.push(country);
+    else if (country.finds.some((name) => name.includes(wanted))) groups[2]!.push(country);
+  }
+  return groups.flat();
 }
 
 /** iptv-org's categories in the player's language; one it adds later is shown by its id. */

@@ -15,9 +15,11 @@ export interface Verdict {
   counts: boolean;
   /** It ends (a recording served as a channel): its end is no failure. */
   ends?: boolean;
+  /** Seconds between two pieces of a live stream at most, as its playlist says (0: it has none). */
+  pace?: number;
 }
 
-const ok = (why: string, ends = false): Verdict => ({ state: "ok", why, counts: false, ends });
+const ok = (why: string, ends = false, pace = 0): Verdict => ({ state: "ok", why, counts: false, ends, pace });
 const dead = (why: string, counts = true): Verdict => ({ state: "dead", why, counts });
 const unsure = (why: string): Verdict => ({ state: "unsure", why, counts: false });
 
@@ -60,6 +62,8 @@ export interface Playlist {
   protected: boolean;
   /** The list is complete: a recording, not a live stream. */
   ends: boolean;
+  /** Its target duration, seconds: no piece is longer. */
+  pace: number;
 }
 
 const attribute = (line: string, name: string) =>
@@ -74,6 +78,7 @@ export function readPlaylist(text: string, base: string): Playlist {
   let keys = false;
   let usable = true;
   let ends = false;
+  let pace = 0;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
@@ -87,6 +92,7 @@ export function readPlaylist(text: string, base: string): Playlist {
         usable ||= !encrypted || (attribute(line, "KEYFORMAT") || "identity") === "identity";
       } else if (line.startsWith("#EXT-X-BYTERANGE")) part = true;
       else if (line.startsWith("#EXT-X-ENDLIST")) ends = true;
+      else if (line.startsWith("#EXT-X-TARGETDURATION:")) pace = parseFloat(line.slice(22)) || 0;
       continue;
     }
     let url: string;
@@ -109,6 +115,7 @@ export function readPlaylist(text: string, base: string): Playlist {
     pieces: pieces.slice(first, first + 2),
     protected: !usable,
     ends,
+    pace,
   };
 }
 
@@ -164,7 +171,7 @@ export async function probe(source: Source, client: Client, signal: AbortSignal,
       // The piece may just have left the live window: the one after it decides.
       if (verdict.state !== "dead") break;
     }
-    return verdict.state === "ok" ? ok(verdict.why, list.ends) : verdict;
+    return verdict.state === "ok" ? ok(verdict.why, list.ends, list.pace) : verdict;
   }
 
   try {

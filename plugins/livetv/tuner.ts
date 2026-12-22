@@ -1,6 +1,6 @@
 import type { Plugin, PlayerState, PluginError, ResolvedMedia, Scope, StateStream, TextError, TextValue } from "@vestra-player/sdk";
 import type { Checks } from "./checks.ts";
-import { addressOf, type Channel, headersOf, keyOf, SITE, type Source } from "./data.ts";
+import { addressOf, type Channel, headersOf, isDash, keyOf, SITE, type Source } from "./data.ts";
 import type { Health } from "./health.ts";
 import type { ChannelStore } from "./store.ts";
 
@@ -20,20 +20,37 @@ export const TUNING = {
   doubtful: 12_000,
   /** …shown its first moment after this long… */
   begin: 15_000,
-  /** …and never stand still for longer than this. */
+  /** …and never stand still for longer than this… */
   stall: 25_000,
+  /** …or this, when another source has not had its turn (`freezeLimit`). */
+  freeze: 9000,
+  /** What a live stream's next piece may take beyond its length to be made and loaded. */
+  slack: 4000,
   /** Wait this long at most until a failure is remembered. */
   note: 1000,
   /** How often the last three are looked at. */
   tick: 1000,
-  /** Playing this long (seconds of the stream) is a success. */
+  /** Playing this long (seconds of the stream) is a success… */
   proof: 3,
+  /** …that a stop takes back unless it played this long. */
+  lasting: 60,
   /** After this long without trouble every source may be tried again. */
   settled: 60_000,
   /** At most this many changes of source on the plugin's own account in `window` for one opening by the user; then it gives up. */
   changes: 6,
   window: 10 * 60_000,
 };
+
+/**
+ * How long a stream that played may stand still while another source waits.
+ * `pace` is the longest piece of the stream as its playlist says, 0 without
+ * one. A live playlist gets its next piece once per piece, so a player that
+ * has used up what it had waits for one piece at most: longer than that and
+ * some time to load it, and nothing more is coming. Not known (`undefined`):
+ * the long limit.
+ */
+export const freezeLimit = (pace: number | undefined) =>
+  pace === undefined ? TUNING.stall : Math.min(TUNING.stall, Math.max(TUNING.freeze, pace * 1000 + TUNING.slack));
 
 /** One wish of the user to watch a channel: from its opening until something else is opened or nothing is left to try. */
 interface Attempt {
@@ -68,6 +85,9 @@ type Watch = {
   moved: number;
   ticked: number;
   proven: boolean;
+  lasted: boolean;
+  /** After a pause, a seek, a sleep or an outage the player has to load anew: the long limit until it plays on. */
+  loadingAnew: boolean;
   busy: boolean;
   feed: StateStream;
   timer: ReturnType<typeof setInterval>;
@@ -86,6 +106,7 @@ export class Tuner {
   readonly #health: Health;
   readonly #checks: Checks;
   readonly #now: () => number;
+  readonly #played: (channel: Channel) => void;
   readonly #changed: () => void;
   readonly #stop = new AbortController();
   /** Holds the streams of the player's state: made first, so ended last when the plugin stops. */
@@ -101,6 +122,8 @@ export class Tuner {
     health: Health;
     checks: Checks;
     now: () => number;
+    /** The player really plays this channel. */
+    played: (channel: Channel) => void;
     /** What is known of a channel changed. */
     changed: () => void;
   }) {
@@ -109,6 +132,7 @@ export class Tuner {
     this.#health = options.health;
     this.#checks = options.checks;
     this.#now = options.now;
+    this.#played = options.played;
     this.#changed = options.changed;
     this.#streams = options.plugin.scope();
     const { player, resolvers } = options.plugin;
@@ -266,8 +290,10 @@ export class Tuner {
       const next = () => {
         clearTimeout(timer);
         if (run.signal.aborted) return;
-        let source = waiting.size < TUNING.atOnce ? queue.shift() : undefined;
-        while (source && attempt.doubts.has(source)) source = queue.shift();
+        while (queue[0] && attempt.doubts.has(queue[0])) queue.shift();
+        // A DASH source would often answer first: it is asked once those before it have had their say.
+        const held = waiting.size > 0 && queue[0] && this.#health.waits(queue[0]);
+        const source = waiting.size < TUNING.atOnce && !held ? queue.shift() : undefined;
         if (!source) {
           if (!waiting.size) finish(guess());
           return;
@@ -319,6 +345,8 @@ export class Tuner {
       moved: now,
       ticked: now,
       proven: false,
+      lasted: false,
+      loadingAnew: false,
       busy: false,
       feed: this.#streams.player.stream((state) => this.#see(watch, state)),
       timer: setInterval(() => this.#tick(watch), TUNING.tick),
@@ -354,12 +382,20 @@ export class Tuner {
     watch.position = position;
     watch.moved = this.#now();
     // A jump (a seek, a new time base) is not playing.
-    if (step > 0 && step < 3) watch.played += step;
+    if (step > 0 && step < 3) {
+      watch.played += step;
+      watch.loadingAnew = false;
+    } else if (step !== 0) watch.loadingAnew = true;
     if (!watch.proven && watch.played >= TUNING.proof) {
       watch.proven = watch.attempt.played = true;
       this.#health.succeeded(watch.attempt.source!, true);
+      this.#played(watch.attempt.channel);
       this.#changed();
       this.#renew();
+    }
+    if (!watch.lasted && watch.played >= TUNING.lasting) {
+      watch.lasted = true;
+      this.#health.lasted(watch.attempt.source!);
     }
   }
 
@@ -372,6 +408,7 @@ export class Tuner {
     // Paused, or the computer slept: no time counts.
     if (slept || (watch.sourceId !== null && state.paused && state.phase === "ready")) {
       watch.moved = now;
+      watch.loadingAnew = true;
       if (watch.position === null) watch.since = now;
       return;
     }
@@ -383,11 +420,21 @@ export class Tuner {
     const loading = watch.sourceId === null || state.phase === "loading";
     if (!loading && state.phase !== "ready") return; // its end comes as an event
     const open = watch.attempt.doubtful ? TUNING.doubtful : TUNING.open;
-    const allowed = loading ? open : watch.position === null || !watch.played ? TUNING.begin : TUNING.stall;
+    const allowed = loading ? open : watch.position === null || !watch.played ? TUNING.begin : this.#patience(watch);
     if (loading) watch.moved = now;
     if (now - (loading ? watch.since : watch.moved) < allowed) return;
     watch.busy = true;
     void this.#stalled(watch);
+  }
+
+  /** How long a source that played may stand still. */
+  #patience({ attempt, loadingAnew }: Watch): number {
+    const other = attempt.channel.sources.some(
+      (source) => source !== attempt.source && !attempt.tried.has(source.url) && !this.#health.bad(source),
+    );
+    if (loadingAnew || !other) return TUNING.stall;
+    const { url } = attempt.source!;
+    return freezeLimit(this.#checks.paces.get(url) ?? (isDash(attempt.source!) ? 0 : undefined));
   }
 
   /** The player waits for a stream that does not come. */
@@ -397,18 +444,22 @@ export class Tuner {
     if (this.#watch !== watch) return;
     if (online) return this.#lost(watch.attempt, watch.sourceId, true);
     watch.moved = watch.since = this.#now();
+    watch.loadingAnew = true;
     watch.busy = false;
   }
 
   /** The source of `attempt` failed or stopped: on to the next one, unless the user did something else meanwhile. */
   async #lost(attempt: Attempt, sourceId: number | null, slow = false) {
     const source = attempt.source!;
+    const early = attempt.played && !this.#watch?.lasted;
     this.#unwatch();
     attempt.source = null;
     if (attempt.played) attempt.tried.delete(source.url);
     // Waiting in vain may be this computer's slow line: the other sources go first, but it marks nothing.
     if (slow || !attempt.played) this.#health.later(source);
-    if (!slow) this.#checks.failed(source, this.#now());
+    // One that began to play and soon stopped would do it again: no credit for its start, but it is not dead.
+    if (early) this.#health.cut(source);
+    else if (!slow) this.#checks.failed(source, this.#now());
     // Remembered first, so that the next choice knows it; the proof of the network may take longer than is worth waiting.
     await Promise.race([this.#checks.noted(), new Promise((resolve) => setTimeout(resolve, TUNING.note))]);
     this.#changed();

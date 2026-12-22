@@ -13,11 +13,11 @@ export const directory = new URL("..", import.meta.url);
 export function quick() {
   Object.assign(PANEL, { search: 5, echo: 30, logos: 5 });
   Object.assign(BACKGROUND, { settle: 10 });
-  Object.assign(TUNING, { stagger: 40, tick: 10, proof: 1 });
+  Object.assign(TUNING, { stagger: 40, tick: 10, proof: 1, lasting: 3, slack: 4000 });
   patience(20_000);
 }
 /** How long the plugin waits for a stream that does not come: long, so that a busy machine is no stall. */
-export const patience = (ms: number) => void Object.assign(TUNING, { open: ms, doubtful: ms, begin: ms, stall: ms });
+export const patience = (ms: number) => void Object.assign(TUNING, { open: ms, doubtful: ms, begin: ms, stall: ms, freeze: ms });
 
 // ---------------------------------------------------------------- iptv-org's files
 

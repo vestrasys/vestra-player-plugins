@@ -1,10 +1,13 @@
 import { type Channel, fold } from "./data.ts";
 import type { Health } from "./health.ts";
 
+/** In the place of a category: only the favourites. No category of iptv-org is spelled so. */
+export const FAVOURITES = "*favourites";
+
 export interface Filter {
   /** The search box's text. */
   query: string;
-  /** A country code or category id, "" for all. */
+  /** A country code or category id (or `FAVOURITES`), "" for all. */
   country: string;
   category: string;
 }
@@ -70,7 +73,8 @@ export function select(
   const groups: Channel[][] = Array.from({ length: 10 }, () => []);
   for (const channel of channels) {
     if (country && channel.country !== country) continue;
-    if (category && !channel.categories.includes(category)) continue;
+    if (category && !(category === FAVOURITES ? favourites.has(channel.key) : channel.categories.includes(category)))
+      continue;
     const fits = fit(channel.find, wanted);
     if (fits < 0) continue;
     if (favourites.has(channel.key)) groups[0]!.push(channel);
