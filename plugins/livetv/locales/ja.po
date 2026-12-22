@@ -1,0 +1,263 @@
+# Machine translation by the plugin's author (a language model), 2026-12-22; not reviewed.
+msgid ""
+msgstr ""
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: manifest.json panel.ts:118
+#, x-machine
+msgid "Live TV"
+msgstr "ライブTV"
+
+#: manifest.json
+#, x-machine
+msgid "Public TV channels from around the world in the sidebar"
+msgstr "世界中の公開テレビチャンネルをサイドバーで"
+
+#: manifest.json
+#, x-machine
+msgid ""
+"Browse more than 10,000 public TV channels in the sidebar and watch one with a double-click. Search by name, choose a country or a category such as news, sports or children, and star your favorites to have them first. Before a channel opens, Live TV checks which of its sources really delivers video, and moves on to the next one when a source fails or stops. It remembers what worked on your computer; channels that failed repeatedly are dimmed and get another chance after some days.\n"
+"The channel list comes from the open iptv-org project. The plugin hosts nothing: the streams belong to third parties, can stop at any time and may be limited to their country.\n"
+"→ Sidebar: Live TV tab"
+msgstr ""
+"1万以上の公開テレビチャンネルをサイドバーで探し、ダブルクリックで視聴できます。名前で検索したり、国やニュース、スポーツ、子どもなどのカテゴリを選んだりでき、星を付けたお気に入りは先頭に表示されます。チャンネルを開く前に、どのソースが実際に映像を配信しているかを確認し、ソースが失敗したり止まったりすると次のソースに切り替えます。お使いのコンピューターで再生できたものを記憶し、繰り返し失敗したチャンネルは淡色で表示され、数日後に再び試されます。\n"
+"チャンネル一覧はオープンプロジェクト iptv-org のものです。このプラグインは何も配信していません。ストリームは第三者のもので、いつでも停止する可能性があり、その国でしか視聴できない場合があります。\n"
+"→ サイドバー：「ライブTV」タブ"
+
+#: manifest.json
+#, x-machine
+msgid "online video"
+msgstr "オンライン動画"
+
+#: manifest.json
+#, x-machine
+msgid "TV"
+msgstr "テレビ"
+
+#: manifest.json
+#, x-machine
+msgid "live"
+msgstr "ライブ"
+
+#: manifest.json
+#, x-machine
+msgid "IPTV"
+msgstr "IPTV"
+
+#: names.ts:28
+#, x-machine
+msgid "Animation"
+msgstr "アニメーション"
+
+#: names.ts:30
+#, x-machine
+msgid "Cars"
+msgstr "車・バイク"
+
+#: names.ts:31
+#, x-machine
+msgid "Business"
+msgstr "ビジネス"
+
+#: names.ts:33
+#, x-machine
+msgid "Classics"
+msgstr "クラシック作品"
+
+#: names.ts:34
+#, x-machine
+msgid "Comedy"
+msgstr "コメディ"
+
+#: names.ts:35
+#, x-machine
+msgid "Cooking"
+msgstr "料理"
+
+#: names.ts:36
+#, x-machine
+msgid "Culture"
+msgstr "文化"
+
+#: names.ts:37
+#, x-machine
+msgid "Documentaries"
+msgstr "ドキュメンタリー"
+
+#: names.ts:38
+#, x-machine
+msgid "Education"
+msgstr "教育"
+
+#: names.ts:39
+#, x-machine
+msgid "Entertainment"
+msgstr "エンターテインメント"
+
+#: names.ts:40
+#, x-machine
+msgid "Family"
+msgstr "ファミリー"
+
+#: names.ts:42
+#, x-machine
+msgid "General"
+msgstr "総合"
+
+#: names.ts:43
+#, x-machine
+msgid "Interactive"
+msgstr "インタラクティブ"
+
+#: names.ts:44
+#, x-machine
+msgid "Children"
+msgstr "子ども"
+
+#: names.ts:46
+#, x-machine
+msgid "Parliament"
+msgstr "議会"
+
+#: names.ts:47
+#, x-machine
+msgid "Lifestyle"
+msgstr "ライフスタイル"
+
+#: names.ts:48
+#, x-machine
+msgid "Movies"
+msgstr "映画"
+
+#: names.ts:49
+#, x-machine
+msgid "Music"
+msgstr "音楽"
+
+#: names.ts:50
+#, x-machine
+msgid "News"
+msgstr "ニュース"
+
+#: names.ts:51
+#, x-machine
+msgid "Outdoors"
+msgstr "アウトドア"
+
+#: names.ts:53
+#, x-machine
+msgid "Community"
+msgstr "コミュニティ"
+
+#: names.ts:55
+#, x-machine
+msgid "Relaxation"
+msgstr "リラックス"
+
+#: names.ts:56
+#, x-machine
+msgid "Religion"
+msgstr "宗教"
+
+#: names.ts:57
+#, x-machine
+msgid "Science"
+msgstr "科学"
+
+#: names.ts:58
+#, x-machine
+msgid "Series"
+msgstr "ドラマ"
+
+#: names.ts:59
+#, x-machine
+msgid "Shopping"
+msgstr "ショッピング"
+
+#: names.ts:60
+#, x-machine
+msgid "Sports"
+msgstr "スポーツ"
+
+#: names.ts:61
+#, x-machine
+msgid "Travel"
+msgstr "旅行"
+
+#: names.ts:62
+#, x-machine
+msgid "Weather"
+msgstr "天気"
+
+#: names.ts:64
+#, x-machine
+msgid "Women"
+msgstr "女性"
+
+#: panel.ts:99 panel.ts:156
+#, x-machine
+msgid "All countries"
+msgstr "すべての国"
+
+#: panel.ts:100 panel.ts:164
+#, x-machine
+msgid "All categories"
+msgstr "すべてのカテゴリ"
+
+#: panel.ts:314 tuner.ts:181
+#, x-machine
+msgid "The channel list could not be loaded."
+msgstr "チャンネル一覧を読み込めませんでした。"
+
+#: panel.ts:314 tuner.ts:207
+#, x-machine
+msgid "No network connection."
+msgstr "ネットワークに接続されていません。"
+
+#: panel.ts:341
+#, x-machine
+msgid "Loading channels…"
+msgstr "チャンネルを読み込んでいます…"
+
+#: panel.ts:341
+#, x-machine
+msgid "No channels found."
+msgstr "チャンネルが見つかりません。"
+
+#: sidebar.slint:153
+#, x-machine
+msgid "Search channels"
+msgstr "チャンネルを検索"
+
+#: sidebar.slint:317
+#, x-machine
+msgid "Favorite"
+msgstr "お気に入り"
+
+#: sidebar.slint:344
+#, x-machine
+msgid "Retry"
+msgstr "再試行"
+
+#: tuner.ts:185
+#, x-machine
+msgid "This channel is no longer in the list."
+msgstr "このチャンネルは一覧になくなりました。"
+
+#: tuner.ts:206
+#, x-machine
+msgid "No source of this channel works right now."
+msgstr "このチャンネルのソースは現在どれも利用できません。"
+
+#: tuner.ts:406
+#, x-machine
+msgid "{}: no source works right now."
+msgstr "{}：現在利用できるソースがありません。"
+
+#: tuner.ts:410
+#, x-machine
+msgid "{}: trying another source…"
+msgstr "{}：別のソースを試しています…"

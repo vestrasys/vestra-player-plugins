@@ -1,0 +1,263 @@
+# Machine translation by the plugin's author (a language model), 2026-12-22; not reviewed.
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: manifest.json panel.ts:118
+#, x-machine
+msgid "Live TV"
+msgstr "TV en directo"
+
+#: manifest.json
+#, x-machine
+msgid "Public TV channels from around the world in the sidebar"
+msgstr "Canales de televisión en abierto de todo el mundo en la barra lateral"
+
+#: manifest.json
+#, x-machine
+msgid ""
+"Browse more than 10,000 public TV channels in the sidebar and watch one with a double-click. Search by name, choose a country or a category such as news, sports or children, and star your favorites to have them first. Before a channel opens, Live TV checks which of its sources really delivers video, and moves on to the next one when a source fails or stops. It remembers what worked on your computer; channels that failed repeatedly are dimmed and get another chance after some days.\n"
+"The channel list comes from the open iptv-org project. The plugin hosts nothing: the streams belong to third parties, can stop at any time and may be limited to their country.\n"
+"→ Sidebar: Live TV tab"
+msgstr ""
+"Explore más de 10 000 canales de televisión en abierto en la barra lateral y vea uno con un doble clic. Busque por nombre, elija un país o una categoría como noticias, deportes o infantil, y marque sus favoritos con una estrella para tenerlos primero. Antes de abrir un canal, TV en directo comprueba cuál de sus fuentes entrega vídeo de verdad y pasa a la siguiente cuando una falla o se detiene. Recuerda lo que funcionó en su ordenador; los canales que fallaron varias veces se atenúan y tienen otra oportunidad al cabo de unos días.\n"
+"La lista de canales procede del proyecto abierto iptv-org. El complemento no aloja nada: las emisiones pertenecen a terceros, pueden interrumpirse en cualquier momento y pueden estar limitadas a su país.\n"
+"→ Barra lateral: pestaña TV en directo"
+
+#: manifest.json
+#, x-machine
+msgid "online video"
+msgstr "vídeo en línea"
+
+#: manifest.json
+#, x-machine
+msgid "TV"
+msgstr "TV"
+
+#: manifest.json
+#, x-machine
+msgid "live"
+msgstr "en directo"
+
+#: manifest.json
+#, x-machine
+msgid "IPTV"
+msgstr "IPTV"
+
+#: names.ts:28
+#, x-machine
+msgid "Animation"
+msgstr "Animación"
+
+#: names.ts:30
+#, x-machine
+msgid "Cars"
+msgstr "Motor"
+
+#: names.ts:31
+#, x-machine
+msgid "Business"
+msgstr "Economía"
+
+#: names.ts:33
+#, x-machine
+msgid "Classics"
+msgstr "Clásicos"
+
+#: names.ts:34
+#, x-machine
+msgid "Comedy"
+msgstr "Comedia"
+
+#: names.ts:35
+#, x-machine
+msgid "Cooking"
+msgstr "Cocina"
+
+#: names.ts:36
+#, x-machine
+msgid "Culture"
+msgstr "Cultura"
+
+#: names.ts:37
+#, x-machine
+msgid "Documentaries"
+msgstr "Documentales"
+
+#: names.ts:38
+#, x-machine
+msgid "Education"
+msgstr "Educación"
+
+#: names.ts:39
+#, x-machine
+msgid "Entertainment"
+msgstr "Entretenimiento"
+
+#: names.ts:40
+#, x-machine
+msgid "Family"
+msgstr "Familia"
+
+#: names.ts:42
+#, x-machine
+msgid "General"
+msgstr "Generalista"
+
+#: names.ts:43
+#, x-machine
+msgid "Interactive"
+msgstr "Interactivo"
+
+#: names.ts:44
+#, x-machine
+msgid "Children"
+msgstr "Infantil"
+
+#: names.ts:46
+#, x-machine
+msgid "Parliament"
+msgstr "Parlamento"
+
+#: names.ts:47
+#, x-machine
+msgid "Lifestyle"
+msgstr "Estilo de vida"
+
+#: names.ts:48
+#, x-machine
+msgid "Movies"
+msgstr "Películas"
+
+#: names.ts:49
+#, x-machine
+msgid "Music"
+msgstr "Música"
+
+#: names.ts:50
+#, x-machine
+msgid "News"
+msgstr "Noticias"
+
+#: names.ts:51
+#, x-machine
+msgid "Outdoors"
+msgstr "Aire libre"
+
+#: names.ts:53
+#, x-machine
+msgid "Community"
+msgstr "Comunitarios"
+
+#: names.ts:55
+#, x-machine
+msgid "Relaxation"
+msgstr "Relajación"
+
+#: names.ts:56
+#, x-machine
+msgid "Religion"
+msgstr "Religión"
+
+#: names.ts:57
+#, x-machine
+msgid "Science"
+msgstr "Ciencia"
+
+#: names.ts:58
+#, x-machine
+msgid "Series"
+msgstr "Series"
+
+#: names.ts:59
+#, x-machine
+msgid "Shopping"
+msgstr "Compras"
+
+#: names.ts:60
+#, x-machine
+msgid "Sports"
+msgstr "Deportes"
+
+#: names.ts:61
+#, x-machine
+msgid "Travel"
+msgstr "Viajes"
+
+#: names.ts:62
+#, x-machine
+msgid "Weather"
+msgstr "El tiempo"
+
+#: names.ts:64
+#, x-machine
+msgid "Women"
+msgstr "Mujer"
+
+#: panel.ts:99 panel.ts:156
+#, x-machine
+msgid "All countries"
+msgstr "Todos los países"
+
+#: panel.ts:100 panel.ts:164
+#, x-machine
+msgid "All categories"
+msgstr "Todas las categorías"
+
+#: panel.ts:314 tuner.ts:181
+#, x-machine
+msgid "The channel list could not be loaded."
+msgstr "No se pudo cargar la lista de canales."
+
+#: panel.ts:314 tuner.ts:207
+#, x-machine
+msgid "No network connection."
+msgstr "No hay conexión de red."
+
+#: panel.ts:341
+#, x-machine
+msgid "Loading channels…"
+msgstr "Cargando canales…"
+
+#: panel.ts:341
+#, x-machine
+msgid "No channels found."
+msgstr "No se encontraron canales."
+
+#: sidebar.slint:153
+#, x-machine
+msgid "Search channels"
+msgstr "Buscar canales"
+
+#: sidebar.slint:317
+#, x-machine
+msgid "Favorite"
+msgstr "Favorito"
+
+#: sidebar.slint:344
+#, x-machine
+msgid "Retry"
+msgstr "Reintentar"
+
+#: tuner.ts:185
+#, x-machine
+msgid "This channel is no longer in the list."
+msgstr "Este canal ya no está en la lista."
+
+#: tuner.ts:206
+#, x-machine
+msgid "No source of this channel works right now."
+msgstr "Ninguna fuente de este canal funciona en este momento."
+
+#: tuner.ts:406
+#, x-machine
+msgid "{}: no source works right now."
+msgstr "{}: ninguna fuente funciona en este momento."
+
+#: tuner.ts:410
+#, x-machine
+msgid "{}: trying another source…"
+msgstr "{}: probando otra fuente…"

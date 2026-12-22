@@ -19,6 +19,7 @@ To install one, open the store in [Vestra Player](https://github.com/vestrasys/v
 | [Apple Motion Smoothing](plugins/applemotion) | `zysilm.applemotion` | Smoother motion with real in-between frames from your Mac's Apple silicon |
 | [Auto Frame](plugins/autoframe) | `zysilm.autoframe` | Crops away the solid-colour border around a video's picture |
 | [Clip Export](plugins/clipexport) | `zysilm.clipexport` | Cut part of a video into a new file: a lossless stream copy, a re-encoded MP4, or an animated GIF or WebP |
+| [Live TV](plugins/livetv) | `zysilm.livetv` | Public TV channels from around the world in the sidebar, with search, countries, categories and favorites |
 | [Loop Chain](plugins/loopchain) | `zysilm.loopchain` | Mark several A-B segments of a video and play them one after another, each as often as you like |
 | [Loudness](plugins/loudness) | `zysilm.loudness` | A live loudness meter, measured the way broadcasters do it (EBU R128, ITU-R BS.1770) |
 | [NVIDIA Motion Smoothing](plugins/nvidiamotion) | `zysilm.nvidiamotion` | Smoother motion with real in-between frames from your NVIDIA GeForce RTX GPU |

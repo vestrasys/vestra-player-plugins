@@ -1,0 +1,353 @@
+// The Live TV sidebar tab: the search box, the country and category filters, the channels.
+// The panel has no heading of its own: the player's tab strip names it.
+import { LineEdit, ListView } from "std-widgets.slint";
+import { Theme } from "@vestra/theme.slint";
+import { Button, Choice } from "@vestra/widgets.slint";
+import { VestraFocus } from "@vestra/focus.slint";
+
+// Rows hold only plain values (no image, no selection), so the player updates a changed row in
+// place and keeps the row elements under the pointer (a rebuilt row loses a double-click in
+// progress).
+export struct ChannelRow {
+    key: string,
+    name: string,
+    // The name's first letter or digit, shown while there is no logo.
+    letter: string,
+    // "Germany · 1080p"; "" when neither is known.
+    detail: string,
+    favourite: bool,
+    // Every source failed repeatedly on this computer.
+    failed: bool,
+}
+
+export struct LogoSlot {
+    // The row the picture belongs to ("" for an empty slot).
+    key: string,
+    image: image,
+}
+
+export global LiveBridge {
+    in property <[ChannelRow]> rows;
+    // The logos of the rows around the view: row i's is in slot i mod 96, and only if the slot has
+    // the row's key. So 10,000 rows need 96 pictures, and scrolling changes only the slots of the
+    // rows that came into view.
+    in property <[LogoSlot]> logos;
+    // The selected row (-1 when none); the list scrolls to keep it in view.
+    in property <int> selected-index: -1;
+    // The key of the channel the player has open ("" when none).
+    in property <string> playing-key;
+    in-out property <string> query;
+    in property <[string]> countries;
+    in-out property <int> country-index;
+    in property <[string]> categories;
+    in-out property <int> category-index;
+    // What the list area says while there are no rows: loading, no match, or why there is no list.
+    in property <string> message;
+    in property <bool> can-retry;
+    // Each increment scrolls the list back to the top (another list).
+    in property <int> scroll-top;
+    // Where a newly made list starts (logical px): the player makes the panel anew each time it shows.
+    in property <float> show-y;
+    callback query-changed(string);
+    callback country-chosen(int);
+    callback category-chosen(int);
+    // (first row in view, rows in view, how far the list is scrolled in logical px)
+    callback viewed(int, int, float);
+    callback retry();
+    callback select(string);
+    // (rows to move the selection by)
+    callback select-step(int);
+    callback play(string);
+    callback star(string);
+    // The search box has focus: the plugin keeps the panel up meanwhile.
+    callback focus-changed(bool);
+}
+
+// The favourite star, drawn like the player's icons: a line, filled when on.
+component Star {
+    in property <bool> on;
+    in property <bool> hover;
+    width: 14px;
+    height: 14px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 14;
+        viewbox-height: 14;
+        commands: "M 7 1.4 L 8.7 5.0 L 12.7 5.5 L 9.8 8.2 L 10.5 12.1 L 7 10.2 L 3.5 12.1 L 4.2 8.2 L 1.3 5.5 L 5.3 5.0 Z";
+        stroke: root.on || root.hover ? Theme.accent : Theme.icon-disabled;
+        stroke-width: 1.2px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: root.on ? Theme.accent : transparent;
+    }
+}
+
+export component LiveSidebar inherits Rectangle {
+    min-width: 240px;
+    preferred-width: 317px;
+    background: Theme.bg-list;
+    private property <length> row-height: 44px;
+    private property <int> count: LiveBridge.rows.length;
+    private property <int> last-count: 0;
+    private property <int> first: max(0, floor(-list.content-y / root.row-height));
+    private property <int> in-view: ceil(list.visible-height / root.row-height) + 1;
+    // The channels came into an empty list: where the user left it.
+    changed count => {
+        if root.last-count == 0 && root.count > 0 { list.content-y = -LiveBridge.show-y * 1px; }
+        root.last-count = root.count;
+        root.tell-view();
+    }
+    changed first => { root.tell-view(); }
+    changed in-view => { root.tell-view(); }
+    function tell-view() {
+        if root.count > 0 { LiveBridge.viewed(root.first, root.in-view, -list.content-y / 1px); }
+    }
+    init => { root.last-count = root.count; root.tell-view(); }
+    private property <int> top-request: LiveBridge.scroll-top;
+    changed top-request => { list.content-y = 0px; }
+    // Keep the selected row in view (↑/↓); a clicked row already is.
+    private property <int> selection: LiveBridge.selected-index;
+    changed selection => {
+        if root.selection >= 0 {
+            let top = root.selection * root.row-height;
+            if top < -list.content-y {
+                list.content-y = -top;
+            } else if top + root.row-height > -list.content-y + list.visible-height {
+                list.content-y = -(top + root.row-height - list.visible-height);
+            }
+        }
+    }
+
+    VerticalLayout {
+        // Search box: the list follows while typing; Esc clears, ↓ and Enter move into the list.
+        Rectangle {
+            height: 35px;
+            background: Theme.bg-panel;
+            FocusScope {
+                x: 6px;
+                y: (parent.height - self.height) / 2;
+                width: parent.width - 12px;
+                height: 26px;
+                capture-key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        if search.text == "" {
+                            VestraFocus.release();
+                            return accept;
+                        }
+                        search.text = "";
+                        LiveBridge.query-changed("");
+                        return accept;
+                    }
+                    if event.text == Key.DownArrow && root.count > 0 {
+                        list-keys.focus();
+                        LiveBridge.select-step(1);
+                        return accept;
+                    }
+                    return reject;
+                }
+                search := LineEdit {
+                    width: 100%;
+                    height: 100%;
+                    font-size: Theme.font-tab;
+                    placeholder-text: @tr("Search channels");
+                    text <=> LiveBridge.query;
+                    edited(text) => { LiveBridge.query-changed(text); }
+                    accepted(text) => {
+                        if root.count > 0 {
+                            list-keys.focus();
+                            if root.selection < 0 { LiveBridge.select-step(1); }
+                        }
+                    }
+                    changed has-focus => { LiveBridge.focus-changed(self.has-focus); }
+                }
+            }
+        }
+
+        // The filters.
+        Rectangle {
+            height: 29px;
+            background: Theme.bg-panel;
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                padding-bottom: 8px;
+                spacing: 6px;
+                Choice {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    min-width: 60px;
+                    popup-min-width: 180px;
+                    model: LiveBridge.countries;
+                    current-index <=> LiveBridge.country-index;
+                    selected(index) => { LiveBridge.country-chosen(index); }
+                }
+                Choice {
+                    horizontal-stretch: 1;
+                    preferred-width: 0px;
+                    min-width: 60px;
+                    model: LiveBridge.categories;
+                    current-index <=> LiveBridge.category-index;
+                    selected(index) => { LiveBridge.category-chosen(index); }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+
+        // The channels. ↑/↓ move the selection, Enter plays, Esc gives the keys back to the video.
+        list-keys := FocusScope {
+            vertical-stretch: 1;
+            key-pressed(event) => {
+                if event.modifiers.control || event.modifiers.meta || event.modifiers.alt { return reject; }
+                if event.text == Key.UpArrow {
+                    LiveBridge.select-step(-1);
+                    return accept;
+                }
+                if event.text == Key.DownArrow {
+                    LiveBridge.select-step(1);
+                    return accept;
+                }
+                if event.text == Key.Return && root.selection >= 0 && root.selection < root.count {
+                    LiveBridge.play(LiveBridge.rows[root.selection].key);
+                    VestraFocus.release();
+                    return accept;
+                }
+                if event.text == Key.Escape {
+                    VestraFocus.release();
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                background: Theme.bg-list;
+                // Virtualized: only the rows in view have elements; every row is as tall.
+                list := ListView {
+                    width: 100%;
+                    height: 100%;
+                    init => { self.content-y = -LiveBridge.show-y * 1px; }
+                    for row[index] in LiveBridge.rows: item := Rectangle {
+                        property <bool> selected: index == LiveBridge.selected-index;
+                        property <bool> playing: row.key == LiveBridge.playing-key;
+                        property <LogoSlot> logo: LiveBridge.logos[mod(index, 96)];
+                        height: root.row-height;
+                        background: self.selected ? Theme.selected-bg : touch.has-hover || star-touch.has-hover ? Theme.hover-bg : transparent;
+                        if item.playing: Rectangle {
+                            x: 0;
+                            y: 4px;
+                            width: 2px;
+                            height: parent.height - 8px;
+                            border-radius: 1px;
+                            background: Theme.playing;
+                        }
+                        // The logo, or the name's first letter until (or when never) it arrives.
+                        Rectangle {
+                            x: 8px;
+                            y: (parent.height - self.height) / 2;
+                            width: 48px;
+                            height: 34px;
+                            border-radius: 3px;
+                            clip: true;
+                            background: Theme.bg-bar;
+                            opacity: row.failed ? 0.45 : 1;
+                            if item.logo.key == row.key: Image {
+                                x: 4px;
+                                y: 3px;
+                                width: 40px;
+                                height: 28px;
+                                source: item.logo.image;
+                                image-fit: contain;
+                            }
+                            if item.logo.key != row.key: Text {
+                                width: 100%;
+                                height: 100%;
+                                text: row.letter;
+                                color: Theme.text-dim;
+                                font-size: Theme.font-title;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Text {
+                            x: 64px;
+                            y: 6px;
+                            width: parent.width - 98px;
+                            height: 17px;
+                            text: row.name;
+                            overflow: elide;
+                            color: item.playing ? Theme.playing : row.failed ? Theme.text-dim : item.selected ? Theme.text : Theme.text-list;
+                            font-size: Theme.font-tab;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            x: 64px;
+                            y: 23px;
+                            width: parent.width - 98px;
+                            height: 14px;
+                            text: row.detail;
+                            overflow: elide;
+                            color: Theme.text-dim;
+                            opacity: row.failed ? 0.7 : 1;
+                            font-size: Theme.font-xs;
+                            vertical-alignment: center;
+                        }
+                        // No tooltip here or on the star: while one shows, the player's popup takes the
+                        // next press to close it, and a double-click would lose its first click.
+                        touch := TouchArea {
+                            pointer-event(event) => {
+                                if event.kind == PointerEventKind.down {
+                                    list-keys.focus();
+                                    if !item.selected { LiveBridge.select(row.key); }
+                                }
+                            }
+                            double-clicked => {
+                                LiveBridge.play(row.key);
+                                VestraFocus.release();
+                            }
+                        }
+                        // The star has its own area: clicks on it never play the channel.
+                        star-touch := TouchArea {
+                            x: parent.width - 34px;
+                            width: 30px;
+                            height: 100%;
+                            accessible-role: button;
+                            accessible-label: @tr("Favorite");
+                            accessible-checked: row.favourite;
+                            clicked => { LiveBridge.star(row.key); }
+                            Star {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                on: row.favourite;
+                                hover: star-touch.has-hover;
+                            }
+                        }
+                    }
+                }
+                // No rows: one centred line saying why, with Retry where retrying helps.
+                if root.count == 0: VerticalLayout {
+                    alignment: center;
+                    padding: 16px;
+                    spacing: 8px;
+                    Text {
+                        text: LiveBridge.message;
+                        wrap: word-wrap;
+                        color: Theme.text-dim;
+                        font-size: Theme.font-tab;
+                        horizontal-alignment: center;
+                    }
+                    if LiveBridge.can-retry: HorizontalLayout {
+                        alignment: center;
+                        Button {
+                            text: @tr("Retry");
+                            small: true;
+                            clicked => { LiveBridge.retry(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
