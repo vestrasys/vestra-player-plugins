@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.8
+
+**Who must change: nobody.** Needs Vestra Player 0.11.0 or later (SDK 1.11.0), as before.
+
+- **Fixed: some videos failed with "YouTube refused this video's streams", and Retry did not help.** YouTube refuses the streams of some videos in about one session in five, for as long as that session lives, and VestraTube kept its session for 30 minutes. It now asks again with a fresh session, up to three times, before it tries other ways, and keeps the session that works for the next videos. When everything is refused, the next try starts with a fresh session.
+- Each refusal goes to the plugin log: the client, the video id, the HTTP status and the attempt, never the stream's address.
+- Search, the download steps, the link window and all texts are unchanged.
+
 ## 0.5.7
 
 **Who must change: nobody.** Needs Vestra Player 0.11.0 or later (SDK 1.11.0), as before.

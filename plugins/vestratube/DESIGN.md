@@ -208,15 +208,28 @@ to the start state.
    YouTube (`generate_session_locally: false`): its formats are direct URLs,
    no cipher, no `n` parameter, no PO token (measured 2026-10-26: 1080p60
    H.264 + AAC/Opus, `ffprobe` opens them with no headers).
+   **Refused sessions (0.5.8).** In about 20 % of fresh anonymous sessions
+   (30 measured 2026-12-22) VISIONOS answers OK, but every URL of some
+   videos gives 403, again and again in that session, while other videos
+   play. A fresh session served 9 of 10 such cases at once, the tenth on the
+   third. So when the probe (step 3) answers 403, the session is dropped from
+   the 30-minute cache, unless a concurrent resolve or search has already
+   replaced it, and VISIONOS is asked again with a fresh one, at most 3 times;
+   the session that works stays cached. Only 403 counts: 404, 429 or 5xx is
+   about the URL, the request rate or the server, and goes straight to the
+   next client. When everything is refused, no refused session stays cached,
+   so Retry starts fresh. Every refusal is logged with client, video id, HTTP
+   status and attempt, never with the URL (it holds the user's IP address).
 3. **Fallbacks**, only when VISIONOS returns no usable format (for example
-   made-for-kids videos): `TV_SIMPLY`, `WEB_EMBEDDED`, `IOS`, `ANDROID_VR`, on
+   made-for-kids videos) or is still refused after step 2: `TV_SIMPLY`, `WEB_EMBEDDED`, `IOS`, `ANDROID_VR`, on
    a second session that loads YouTube's player script. Their `n` and
    signature transforms run through youtubei.js with our evaluator: the
    player script runs in a `worker_threads` worker with a 5 s timeout and a
    128 MB heap, never in the plugin's own context (pure Node, no OS
    command). Measured today they all answer 403 for an open-ended range
    (PO tokens), so every candidate URL is **probed** with one `Range:
-   bytes=0-` request before mpv gets it; a 403 moves on to the next client.
+   bytes=0-` request before mpv gets it; a refused one moves on to the next client
+   (VISIONOS's 403 first to a fresh session, step 2).
    (The same URLs answer 206 to a bounded range such as `bytes=0-999`, so
    they could serve downloads, which fetch in bounded ranges; 0.4.0 does
    not use that.)
@@ -377,6 +390,7 @@ resolves new URLs.
 | Double-click a row | the video plays (1080p H.264 + audio), the row turns to the playing colour | GUI; test: `source.submit` of the watch URL, resolver output |
 | Pull the network, search | "No network connection." + Retry; Retry after reconnecting works | test (fetch failure), GUI |
 | A video that cannot play (age-restricted, private) | OSD with YouTube's reason; the row shows the failed icon | test (playability), GUI |
+| Play a video whose streams YouTube refuses in this session | it plays, from a fresh session; the refusal is in the plugin log | tests (refused sessions); live check with the `YouTube` class |
 | Download… on a row, choose a file | progress line, then "Saved: …" on the OSD; the MKV has video and audio | test (fetch + ffmpeg fake); GUI with ffprobe of the file |
 | Cancel Download | the line disappears, nothing is left next to the target | test |
 | Open URL…, paste a link, Play / Download Video… | as in 0.3, without yt-dlp | tests (0.3's window tests) |

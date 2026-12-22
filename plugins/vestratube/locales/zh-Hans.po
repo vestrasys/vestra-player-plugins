@@ -162,7 +162,7 @@ msgstr "正在搜索…"
 msgid "No videos found."
 msgstr "没有找到视频。"
 
-#: panel.ts:231 panel.ts:254 youtube.ts:235
+#: panel.ts:231 panel.ts:254 youtube.ts:251
 msgid "No network connection."
 msgstr "无网络连接。"
 
@@ -222,34 +222,34 @@ msgstr "仅支持 HTTPS 的 YouTube 视频链接。"
 msgid "Enter the link of a single YouTube video (watch, shorts, live or youtu.be)."
 msgstr "请输入单个 YouTube 视频链接（watch、shorts、live 或 youtu.be）。"
 
-#: youtube.ts:250 youtube.ts:277
+#: youtube.ts:266 youtube.ts:293
 msgid "YouTube search failed: {}"
 msgstr "YouTube 搜索失败：{}"
 
-#: youtube.ts:267
+#: youtube.ts:283
 msgid "YouTube answered in a format this version of VestraTube cannot read ({}). A newer version of the plugin may fix it."
 msgstr "YouTube 返回的格式这个版本的 VestraTube 无法读取（{}）。插件的新版本可能会修复。"
 
-#: youtube.ts:338
+#: youtube.ts:379
 msgid "YouTube refused this video's streams. Try again later."
 msgstr "YouTube 拒绝提供这个视频的流，请稍后再试。"
 
-#: youtube.ts:341
+#: youtube.ts:383
 msgid "VestraTube could not read this video: {}. A newer version of the plugin may fix it."
 msgstr "VestraTube 无法读取这个视频：{}。插件的新版本可能会修复。"
 
-#: youtube.ts:345
+#: youtube.ts:387
 msgid "This video has no stream the player can play."
 msgstr "这个视频没有播放器能播放的流。"
 
-#: youtube.ts:351
+#: youtube.ts:393
 msgid "YouTube asked to confirm you're not a bot. This network is flagged; try another network."
 msgstr "YouTube 要求确认你不是机器人。当前网络被标记，请换一个网络。"
 
-#: youtube.ts:352
+#: youtube.ts:394
 msgid "YouTube: {}"
 msgstr "YouTube：{}"
 
-#: youtube.ts:352
+#: youtube.ts:394
 msgid "YouTube can't play this video ({})."
 msgstr "YouTube 无法播放这个视频（{}）。"
