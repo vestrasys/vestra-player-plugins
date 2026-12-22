@@ -8,7 +8,8 @@ Double-click one to watch it.
 Open the **Live TV** tab in the sidebar.
 
 - **Search** by name; the list follows while you type. Other names of a channel
-  are found too, and accents do not matter. Esc clears the box, ↓ or Enter moves
+  are found too; accents, spaces and punctuation do not matter ("aljazeera"
+  finds Al Jazeera). Esc clears the box, ↓ or Enter moves
   into the list.
 - **Country** and **category** narrow the list.
 - **Double-click** a channel, or press Enter, to play it.

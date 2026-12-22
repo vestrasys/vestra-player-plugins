@@ -90,7 +90,7 @@ export function sample(): Data {
 // ---------------------------------------------------------------- the network
 
 /** What a server says: a status, a body, an error's code, a redirect, or nothing at all. */
-export type Answer = number | string | Buffer | { code: string } | { location: string } | "hang" | (() => Answer);
+export type Answer = number | string | Buffer | { code: string; rawPacket?: Buffer } | { location: string } | "hang" | (() => Answer);
 
 /** The start of an MPEG transport stream. */
 export const VIDEO = Buffer.alloc(400, 0xff);

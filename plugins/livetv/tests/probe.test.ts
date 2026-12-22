@@ -43,7 +43,7 @@ test("errors: a dead server, certificates, silence (which counts for nothing)", 
   assert.equal((await judge({ "": { code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" } })).says, "unsure");
   for (const code of ["ERR_TLS_CERT_ALTNAME_INVALID", "CERT_HAS_EXPIRED", "DEPTH_ZERO_SELF_SIGNED_CERT"])
     assert.equal((await judge({ "": { code } })).says, "dead counts", "the player refuses it too");
-  assert.equal((await judge({ "": { code: "HPE_INVALID_HEADER_TOKEN" } })).says, "unsure");
+  assert.equal((await judge({ "": { code: "PARSE", rawPacket: Buffer.from("ICY 200 OK") } })).says, "unsure");
   assert.equal((await judge({ "": "hang" }, 30)).says, "dead");
   assert.equal((await judge({ "": playlist("p.ts"), "p.ts": "hang" }, 60)).says, "unsure");
 });

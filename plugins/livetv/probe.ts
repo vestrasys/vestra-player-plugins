@@ -200,7 +200,7 @@ export async function probe(source: Source, client: Client, signal: AbortSignal,
     if (BAD_CERTIFICATE.has(code)) return dead(code);
     if (TLS.test(code)) return unsure(code);
     // Not HTTP as Node reads it: the player is more lenient.
-    if (code.startsWith("HPE_")) return unsure(code);
+    if ("rawPacket" in (error as Error)) return unsure(code);
     return dead(code || (error as Error).message);
   }
 }

@@ -20,6 +20,7 @@ async function served(run: (base: string, client: ReturnType<typeof createClient
     } else if (request.url === "/local") response.writeHead(302, { location: "http://10.0.0.1/a" }).end();
     else if (request.url === "/loop") response.writeHead(302, { location: "/loop" }).end();
     else if (request.url === "/moved") response.writeHead(301, { location: "text" }).end();
+    else if (request.url === "/not-http") response.socket!.end("ICY 200 OK\r\n\r\nvideo");
     else response.writeHead(200, { "content-type": "Text/Plain; charset=utf-8" }).end("hello");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -56,6 +57,11 @@ test("a redirect into the local network is not followed; a loop and a cut answer
     await assert.rejects(client.get(`${base}/loop`, options()), { code: "EREDIRECT" });
     await assert.rejects(client.get(`${base}/cut`, options()), { code: "ECONNRESET" });
     await assert.rejects(client.get("http://127.0.0.1:1/", options()), { code: "EPRIVATE" });
+  }));
+
+test("an answer that is not HTTP fails with the packet, by which the check knows it", () =>
+  served(async (base, client) => {
+    await assert.rejects(client.get(`${base}/not-http`, options()), (error: Error) => "rawPacket" in error);
   }));
 
 test("aborting ends a request at once", () =>

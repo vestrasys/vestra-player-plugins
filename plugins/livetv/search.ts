@@ -9,11 +9,44 @@ export interface Filter {
   category: string;
 }
 
-/** How well a channel fits the words: 0 its name begins with them, 1 its name has them, 2 another name has them, -1 not. */
-function fit(find: string, words: readonly string[]): number {
+/** The search box's words, ready for comparing with many names. */
+interface Query {
+  words: readonly string[];
+  /** Each word, and all of them as one, with any spaces and punctuation of a name between their letters. */
+  loose: readonly (RegExp | null)[];
+  joined: RegExp | null;
+}
+
+/**
+ * `text` as a pattern that finds it in a name also when the name has spaces
+ * or punctuation in it or the text has: "aljazeera" and "al-jazeera" both find
+ * "al jazeera". It begins where a word of the name does, so that "cn" does not
+ * find "music now".
+ */
+function loosely(text: string): RegExp | null {
+  const letters = Array.from(text.replace(/[^\p{L}\p{N}\p{M}]+/gu, ""));
+  if (letters.length < 2) return null;
+  return new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${letters.join("[^\\p{L}\\p{N}\\p{M}\\n]*")}`, "u");
+}
+
+function read(query: string): Query {
+  const words = fold(query).split(" ").filter(Boolean);
+  return { words, loose: words.map(loosely), joined: words.length > 1 ? loosely(words.join("")) : null };
+}
+
+/** How well a channel fits the query: 0 its name begins with it, 1 its name has it, 2 another name has it, -1 not. */
+function fit(find: string, { words, loose, joined }: Query): number {
   if (!words.length) return 0;
-  for (const word of words) if (!find.includes(word)) return -1;
   const first = words[0]!;
+  if (!words.every((word) => find.includes(word))) {
+    const has = (text: string) =>
+      words.every((word, index) => text.includes(word) || loose[index]?.test(text)) || !!joined?.test(text);
+    if (!has(find)) return -1;
+    const end = find.indexOf("\n");
+    const name = end < 0 ? find : find.slice(0, end);
+    if (!has(name)) return 2;
+    return find.startsWith(first) || [joined, loose[0]].some((pattern) => pattern?.exec(name)?.index === 0) ? 0 : 1;
+  }
   if (find.startsWith(first)) return 0;
   const end = find.indexOf("\n");
   const name = end < 0 ? find : find.slice(0, end);
@@ -32,13 +65,13 @@ export function select(
   favourites: ReadonlySet<string>,
   health: Health,
 ): Channel[] {
-  const words = fold(query).split(" ").filter(Boolean);
+  const wanted = read(query);
   // 0 favourites, then for each fit: played, others, failed.
   const groups: Channel[][] = Array.from({ length: 10 }, () => []);
   for (const channel of channels) {
     if (country && channel.country !== country) continue;
     if (category && !channel.categories.includes(category)) continue;
-    const fits = fit(channel.find, words);
+    const fits = fit(channel.find, wanted);
     if (fits < 0) continue;
     if (favourites.has(channel.key)) groups[0]!.push(channel);
     else groups[1 + fits * 3 + (health.proven(channel) ? 0 : health.sunk(channel) ? 2 : 1)]!.push(channel);
